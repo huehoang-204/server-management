@@ -138,4 +138,5 @@ Dự án **không** dùng Docker (không Dockerfile, không docker-compose, khô
 | 3     | Authentication (login, refresh rotation, logout, đổi mật khẩu, audit đăng nhập)           | ✅         |
 | 4     | RBAC (role, permission, guard, deny by default), quản lý user, link đặt mật khẩu          | ✅         |
 | 5     | Server: CRUD, SSH/Local connection, allowlist, key mã hoá, host key pinning, health check | ✅         |
-| 6–10  | Monitoring, Realtime, Access, Cleanup, Alert/Audit                                        | ⏳         |
+| 6–7   | Monitoring (CPU/RAM/Disk/GPU/mạng/process/user/phiên) + realtime Socket.IO + dashboard    | ✅         |
+| 8–10  | Server access, Cleanup, Alert/Audit                                                       | ⏳         |

@@ -82,23 +82,14 @@ Luật quản trị (403 nếu vi phạm, có audit): không thao tác lên chí
 
 ### Monitoring
 
-| Method | Path                                                                                   | Quyền          | Ghi chú                                    |
-| ------ | -------------------------------------------------------------------------------------- | -------------- | ------------------------------------------ |
-| GET    | `/servers/:id/metrics/latest`                                                          | SERVER_MONITOR | snapshot cuối (để render trước khi WS tới) |
-| GET    | `/servers/:id/metrics/history?range=1h\|6h\|24h\|7d&metric=cpu\|memory\|disk\|network` | SERVER_MONITOR | đã bucket phía server                      |
-| GET    | `/servers/:id/capacity`                                                                | SERVER_MONITOR | CPU/RAM/Disk còn trống                     |
-| GET    | `/servers/:id/processes?user=`                                                         | SERVER_MANAGE  | top process                                |
-| GET    | `/dashboard/overview`                                                                  | SERVER_VIEW    | tổng quan các server được phép xem         |
+| Method | Path                                                 | Quyền                      | Ghi chú                                                                     |
+| ------ | ---------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------- |
+| GET    | `/servers/:id/metrics/latest`                        | SERVER_MONITOR             | `ServerMetricSnapshot` mới nhất trong memory, `null` khi chưa thu thập được |
+| GET    | `/servers/:id/metrics/history?range=1h\|6h\|24h\|7d` | SERVER_MONITOR             | `MetricHistory` đã bucket (CPU, RAM, load, mạng, GPU)                       |
+| GET    | `/servers/:id/active-users`                          | SERVER_MONITOR + USER_VIEW | `ActiveUsersSnapshot` — ai đang dùng bao nhiêu (thông tin cá nhân)          |
+| GET    | `/settings/thresholds`                               | đăng nhập                  | ngưỡng WARNING/CRITICAL + chu kỳ giám sát                                   |
 
-### Sessions & User usage
-
-| Method | Path                                                    | Quyền                                           |
-| ------ | ------------------------------------------------------- | ----------------------------------------------- |
-| GET    | `/servers/:id/active-users`                             | SERVER_MONITOR                                  |
-| GET    | `/servers/:id/sessions?status=&from=&to=`               | SERVER_MONITOR                                  |
-| GET    | `/servers/:id/user-usage`                               | SERVER_MONITOR — tài nguyên hiện tại theo user  |
-| GET    | `/servers/:id/user-usage/:linuxUsername/history?range=` | SERVER_MONITOR                                  |
-| GET    | `/users/:id/usage-summary?from=&to=`                    | USER_VIEW — tổng thời gian sử dụng, theo server |
+Dự kiến sau: `/servers/:id/sessions`, `/servers/:id/user-usage/:linuxUsername/history` (trang `/dashboard/users`), `/servers/:id/processes`, `/users/:id/usage-summary`.
 
 ### Server Access
 
@@ -148,8 +139,9 @@ Không tồn tại endpoint nhận `command` hay `path` tự do.
 ## 3. WebSocket
 
 - Path `/socket.io/` (Nginx → 4000), namespace `/realtime`, `auth: { token }`.
-- Client → server: `server:subscribe { serverId }`, `server:unsubscribe { serverId }`. Server trả ack `{ ok, error? }`; kiểm tra `SERVER_MONITOR` + data scope.
-- Server → client: `server.metrics`, `server.status`, `server.users`, `server.alerts`. Payload type ở `@sms/shared-types/realtime-events.ts`.
+- Kết nối: cần `SERVER_MONITOR`; xác thực trong middleware (token sai → `connect_error` với message `auth.expired`).
+- Client → server: `server:subscribe { serverId }`, `server:unsubscribe { serverId }`. Ack `{ ok: true } | { ok: false, error: 'VALIDATION_FAILED' | 'SERVER_NOT_FOUND' | 'UNAUTHORIZED' }`; kiểm tra data scope như REST. Chỉ người có `USER_VIEW` nhận `server.users`.
+- Server → client: `server.metrics` (mỗi `SERVER_MONITOR_INTERVAL`), `server.status` (khi đổi), `server.users` (mỗi chu kỳ), `server.alerts` (Phase 10). Payload type ở `@sms/shared-types/realtime-events.ts`.
 - Token hết hạn → server emit `auth.expired` và disconnect; client refresh rồi kết nối lại.
 
 ## 4. Mã lỗi chính

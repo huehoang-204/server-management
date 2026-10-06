@@ -46,6 +46,14 @@ export class ServersQueryService {
     return toServerDetail(server, { includeConnectionDetails: canManage });
   }
 
+  /** Server cần thu thập số liệu: đang bật giám sát và chưa ngừng sử dụng. */
+  listMonitored(): Promise<ServerWithCredentialMetadata[]> {
+    return this.servers.findMany({
+      monitoringEnabled: true,
+      status: { not: ServerStatus.DECOMMISSIONED },
+    });
+  }
+
   async findOrThrow(serverId: string): Promise<ServerWithCredentialMetadata> {
     const server = await this.servers.findById(serverId);
     if (!server) throw new DomainException(ErrorCode.SERVER_NOT_FOUND);

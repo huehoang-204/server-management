@@ -216,7 +216,7 @@ Index: `(serverId, linuxUsername, measuredAt DESC)`.
 | Unique: `(serverId, linuxUsername, tty, loginAt)` (khoá tự nhiên của dòng `who`). |
 | Index: `(serverId, status)`, `(serverAccessId, loginAt)`.                         |
 
-GPU (chưa tạo): `GpuMetric(serverMetricId, gpuIndex, name, utilPercent, memoryUsedBytes, memoryTotalBytes, temperatureC)` và cột `gpuMemoryBytes` trong `UserResourceUsage`.
+**GpuMetric** (Phase 6): `id bigint`, `serverMetricId` FK cascade, `gpuIndex`, `name`, `utilizationPercent`, `memoryUsedBytes`, `memoryTotalBytes`, `temperatureCelsius?`, `powerWatts?`; index `(serverMetricId)`. `UserResourceUsage.gpuMemoryBytes BigInt default 0`.
 
 ### 4.5 Cleanup
 

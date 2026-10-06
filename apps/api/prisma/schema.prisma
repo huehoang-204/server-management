@@ -402,6 +402,7 @@ model ServerMetric {
 
   server Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
   disks  DiskMetric[]
+  gpus   GpuMetric[]
 
   @@index([serverId, collectedAt(sort: Desc)])
 }
@@ -421,6 +422,22 @@ model DiskMetric {
   @@index([serverMetricId])
 }
 
+model GpuMetric {
+  id                 BigInt @id @default(autoincrement())
+  serverMetricId     BigInt
+  gpuIndex           Int
+  name               String @db.VarChar(128)
+  utilizationPercent Float  @db.Real
+  memoryUsedBytes    BigInt
+  memoryTotalBytes   BigInt
+  temperatureCelsius Float? @db.Real
+  powerWatts         Float? @db.Real
+
+  serverMetric ServerMetric @relation(fields: [serverMetricId], references: [id], onDelete: Cascade)
+
+  @@index([serverMetricId])
+}
+
 model UserResourceUsage {
   id             BigInt            @id @default(autoincrement())
   serverId       String            @db.Uuid
@@ -429,6 +446,7 @@ model UserResourceUsage {
   collectedAt    DateTime          @db.Timestamptz(3)
   cpuPercent     Float             @db.Real
   memoryRssBytes BigInt
+  gpuMemoryBytes BigInt            @default(0)
   processCount   Int
   activityState  UserActivityState
 

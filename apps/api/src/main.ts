@@ -7,6 +7,7 @@ import { Logger } from 'nestjs-pino';
 
 import { AppModule } from './app.module';
 import { appConfig } from './config/app.config';
+import { RealtimeIoAdapter } from './modules/realtime/realtime-io.adapter';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
@@ -20,6 +21,7 @@ async function bootstrap(): Promise<void> {
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({ origin: config.frontendUrl, credentials: true });
+  app.useWebSocketAdapter(new RealtimeIoAdapter(app, config.frontendUrl));
   app.enableShutdownHooks();
 
   await app.listen(config.port, config.host);

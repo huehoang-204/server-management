@@ -315,7 +315,7 @@ Với mỗi Linux user tại một tick:
 
 Thời gian sử dụng của user = tổng `(logoutAt ?? now) - loginAt` gộp các khoảng chồng nhau.
 
-### 6.5 GPU (chuẩn bị, chưa làm)
+### 6.5 GPU (đã hiện thực cho NVIDIA)
 
 Collector là interface `MetricCollector<T>`; thêm `GpuCollector` (`nvidia-smi --query-gpu=... --format=csv` + `--query-compute-apps` để map PID → user) và bảng `GpuMetric` / cột GPU trong `UserResourceUsage` mà không đổi pipeline.
 
@@ -338,6 +338,30 @@ Collector là interface `MetricCollector<T>`; thêm `GpuCollector` (`nvidia-smi 
 - Interval nằm trong config backend; frontend không giả định 5s.
 
 ---
+
+### 6.6 Đã hiện thực (Phase 6)
+
+- **Một lệnh mỗi chu kỳ**: operation `metrics.snapshot` (script hằng số, chỉ đọc) gom `/proc/stat`, `/proc/meminfo`, `/proc/loadavg`, `/proc/uptime`, `/proc/net/dev`, `df -l`, `ps`, `/proc/<pid>/stat`, `who --ips`, `nvidia-smi` (nếu có). Thiếu GPU/`who` → rỗng; thiếu CPU/RAM → lỗi.
+- **Delta chính xác**: khoảng thời gian lấy từ `/proc/uptime` (0.01 s), không từ `date +%s` (1 s — sai 20% với chu kỳ 5 s). CPU theo process từ tick `utime+stime`. Lần đọc đầu là _warmup_ (không phát số liệu sai).
+- **Mạng**: chỉ cộng interface vật lý (bỏ `lo`, `veth*`, `docker*`, `br-*`…) để không đếm trùng lưu lượng container.
+- **Đĩa**: `Use%` giống `df` (`used / (used + avail)`, bỏ reserved blocks); bind mount cùng thiết bị chỉ tính một lần.
+- **Giờ đăng nhập**: `who` dưới locale C in `Oct  2 15:31` (không có năm) — parser hỗ trợ cả hai định dạng, suy năm theo đồng hồ server, quy đổi múi giờ bằng `date +%z`.
+- **User**: UID ≥ 1000 (bỏ `nobody`); `ps` in số UID khi không có tài khoản (thường là container) → UI ghi rõ. Ngưỡng "đang dùng": `USER_ACTIVE_CPU_PERCENT` (% một core), `USER_ACTIVE_RSS_MB`, hoặc có VRAM GPU.
+- **Trạng thái server**: ONLINE khi thu thập được; OFFLINE sau `SERVER_OFFLINE_AFTER_FAILURES` lần lỗi liên tiếp; chỉ ghi DB/phát realtime khi trạng thái đổi.
+- **Ghi DB**: snapshot mới nhất mỗi `METRIC_PERSIST_INTERVAL` (mặc định 60 s) → `ServerMetric` + `DiskMetric` + `GpuMetric` + `UserResourceUsage` trong một transaction; retention mỗi 6 giờ theo `METRIC_RETENTION_DAYS`.
+- **Lịch sử**: `date_bin` trong PostgreSQL — 1h/1 phút, 6h/5 phút, 24h/15 phút, 7d/2 giờ (~60–100 điểm/biểu đồ).
+- **Phiên đăng nhập** (`modules/sessions`): lắng nghe `MetricsCollectedEvent`, upsert theo khoá tự nhiên (server, user, tty, giờ login) — an toàn khi API khởi động lại.
+- **Ngưỡng màu/cảnh báo** chỉ ở cấu hình backend (`ALERT_*`), frontend đọc qua `GET /api/settings/thresholds`.
+- **"Ai đang dùng server"** (dashboard, cần `USER_VIEW`): mỗi tài nguyên (CPU, RAM, VRAM) một vòng donut — giữa vòng là tổng server đang dùng, mỗi phần màu là một người (% trên toàn bộ tài nguyên, nhãn "x% tên" ngay trên vòng khi ≥ 4%). Tối đa 4 người nổi bật (xếp theo phần lớn nhất họ chiếm trên bất kỳ tài nguyên nào) + "Khác" (user khác, hệ thống, bộ đệm) + "Còn trống". Màu đi theo người, giữ ổn định giữa các lần cập nhật; một legend chung cho cả 3 vòng. RAM theo user là RSS (có thể đếm trùng bộ nhớ chia sẻ).
+- Scheduler giữ trạng thái trong memory → **chỉ một instance API** (đã ghi ở deployment.md). `MONITORING_ENABLED=false` để tắt.
+
+**Đã hiện thực (Phase 6):**
+
+- Gateway nằm ở `modules/realtime` (không phải `infrastructure/websocket`) vì cần xác thực token, tra quyền và data scope server.
+- Xác thực trong **middleware Socket.IO** (`namespace.use`) — chạy trước khi kết nối được chấp nhận, nên `connect` ở client đồng nghĩa đã xác thực (tránh race với lệnh subscribe đầu tiên). Token sai → `connect_error` message `auth.expired`; token hết hạn khi đang nối → event `auth.expired` + ngắt; client refresh rồi nối lại.
+- Hai room/server: `server:{id}` (metrics, status — cần `SERVER_MONITOR` + được xem server) và `server:{id}:users` (danh sách user đang dùng — thêm `USER_VIEW`, vì là thông tin cá nhân).
+- Frontend: một socket cho cả app (`services/socket-client.ts`); dữ liệu nhận được ghi vào cache TanStack Query cùng key với REST → component không phân biệt nguồn; điểm realtime tích luỹ phía client (tối đa 1 giờ) để nối vào biểu đồ 1 giờ.
+- Dev: Next rewrite `/socket.io/` (khớp chính xác, `skipTrailingSlashRedirect: true` vì Socket.IO cần dấu "/" cuối). Production: Nginx proxy WebSocket.
 
 ## 8. Security
 

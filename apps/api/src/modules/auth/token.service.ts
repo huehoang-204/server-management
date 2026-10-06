@@ -19,7 +19,8 @@ export interface IssuedAccessToken {
 }
 
 export type AccessTokenVerification =
-  { valid: true; payload: AccessTokenPayload } | { valid: false; reason: 'expired' | 'invalid' };
+  | { valid: true; payload: AccessTokenPayload; expiresAt: Date }
+  | { valid: false; reason: 'expired' | 'invalid' };
 
 /** Chỉ lo phần mật mã: ký/kiểm JWT, sinh và băm refresh token. Không chạm DB. */
 @Injectable()
@@ -42,16 +43,23 @@ export class TokenService {
 
   async verifyAccessToken(token: string): Promise<AccessTokenVerification> {
     try {
-      const payload = await this.jwtService.verifyAsync<AccessTokenPayload>(token, {
-        secret: this.config.accessTokenSecret,
-        issuer: this.config.issuer,
-        audience: this.config.audience,
-        algorithms: ['HS256'],
-      });
+      const payload = await this.jwtService.verifyAsync<AccessTokenPayload & { exp?: number }>(
+        token,
+        {
+          secret: this.config.accessTokenSecret,
+          issuer: this.config.issuer,
+          audience: this.config.audience,
+          algorithms: ['HS256'],
+        },
+      );
       if (typeof payload.sub !== 'string' || typeof payload.username !== 'string') {
         return { valid: false, reason: 'invalid' };
       }
-      return { valid: true, payload: { sub: payload.sub, username: payload.username } };
+      return {
+        valid: true,
+        payload: { sub: payload.sub, username: payload.username },
+        expiresAt: new Date((payload.exp ?? 0) * 1000),
+      };
     } catch (error) {
       return { valid: false, reason: error instanceof TokenExpiredError ? 'expired' : 'invalid' };
     }

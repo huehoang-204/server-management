@@ -15,6 +15,8 @@
 | Thêm `scripts/server-agent/`                                                                                     | Wrapper script cài trên server đích cho thao tác đặc quyền (sudoers). Là code chạy trên Linux, không thuộc `apps/api`                                                       |
 | `apps/api/test/` + `__fixtures__/`                                                                               | Parser phải có unit test với output thật của `ps`, `df`, `/proc/*`                                                                                                          |
 | Package manager: **npm workspaces** (lockfile `package-lock.json`)                                               | Máy chưa có pnpm; npm 10 đủ cho 2 app + 3 package, không cần Turborepo ở v1                                                                                                 |
+| Gateway realtime ở `modules/realtime/`, không ở `infrastructure/websocket/`                                      | Gateway xác thực token, tra permission và data scope server → phụ thuộc module nghiệp vụ                                                                                    |
+| Thêm `modules/settings/` + `config/alert.config.ts`                                                              | Ngưỡng WARNING/CRITICAL nằm trong cấu hình backend; frontend đọc qua API                                                                                                    |
 | `PermissionsGuard` nằm ở `modules/permissions/guards/`                                                           | Cùng lý do với `JwtAuthGuard`: cần `PermissionCacheService` + `AuditLogService`                                                                                             |
 | `UsersRepositoryModule` tách khỏi `UsersModule`                                                                  | `UsersModule` cần `PasswordResetService` (auth), `AuthModule` cần `UsersRepository` → tách repository ra module riêng để phụ thuộc một chiều                                |
 | `JwtAuthGuard` nằm ở `modules/auth/guards/`, không ở `common/guards/`                                            | Guard cần `TokenService` và `UsersRepository`; đặt trong `common/` sẽ tạo phụ thuộc `common → modules` (vi phạm quy tắc layer). `common/` chỉ giữ decorator/type dùng chung |
@@ -156,11 +158,6 @@ server/
 │   │   │   │   │       └── raw-snapshot.types.ts
 │   │   │   │   ├── logging/
 │   │   │   │   │   └── logging.module.ts        # nestjs-pino, redact token/password
-│   │   │   │   └── websocket/
-│   │   │   │       ├── websocket.module.ts
-│   │   │   │       ├── realtime.gateway.ts
-│   │   │   │       ├── realtime.publisher.ts
-│   │   │   │       └── ws-auth.middleware.ts
 │   │   │   └── modules/
 │   │   │       ├── auth/
 │   │   │       │   ├── auth.module.ts
@@ -217,26 +214,28 @@ server/
 │   │   │       │   └── dto/
 │   │   │       ├── monitoring/
 │   │   │       │   ├── monitoring.module.ts
-│   │   │       │   ├── monitoring.controller.ts
-│   │   │       │   ├── monitoring.scheduler.ts
-│   │   │       │   ├── metrics-collector.service.ts
-│   │   │       │   ├── metrics-buffer.service.ts
-│   │   │       │   ├── metrics-query.service.ts      # lịch sử + bucket theo range
-│   │   │       │   ├── capacity.service.ts
-│   │   │       │   ├── metric-retention.job.ts
-│   │   │       │   ├── metrics.repository.ts
+│   │   │       │   ├── monitoring.controller.ts       # latest, history, active-users
+│   │   │       │   ├── monitoring.scheduler.ts        # nhịp thu thập / ghi DB / retention
+│   │   │       │   ├── metrics-collector.service.ts   # đọc → delta → store → realtime → event
+│   │   │       │   ├── metrics-persistence.service.ts
+│   │   │       │   ├── metrics-query.service.ts       # lịch sử bucket theo range
+│   │   │       │   ├── metrics.repository.ts          # transaction ghi snapshot, date_bin, retention
+│   │   │       │   ├── latest-snapshot.store.ts
+│   │   │       │   ├── server-availability.tracker.ts # ONLINE ⇄ OFFLINE
+│   │   │       │   ├── calculators/                   # hàm thuần: cpu, network, process CPU, active users, snapshot
 │   │   │       │   ├── events/metrics-collected.event.ts
 │   │   │       │   └── dto/
+│   │   │       ├── realtime/                          # ở modules/ vì cần auth + data scope
+│   │   │       │   ├── realtime.module.ts
+│   │   │       │   ├── realtime.gateway.ts            # middleware xác thực, subscribe theo server
+│   │   │       │   ├── realtime-authenticator.service.ts
+│   │   │       │   ├── realtime.publisher.ts
+│   │   │       │   ├── realtime-io.adapter.ts         # CORS từ cấu hình
+│   │   │       │   └── realtime-rooms.ts
 │   │   │       ├── sessions/
 │   │   │       │   ├── sessions.module.ts
-│   │   │       │   ├── sessions.controller.ts
-│   │   │       │   ├── session-tracker.listener.ts
-│   │   │       │   ├── active-users.service.ts
-│   │   │       │   ├── user-usage.service.ts
-│   │   │       │   ├── storage-usage.job.ts
-│   │   │       │   ├── sessions.repository.ts
-│   │   │       │   ├── user-usage.repository.ts
-│   │   │       │   └── dto/
+│   │   │       │   ├── session-tracker.service.ts     # @OnEvent(metrics-collected)
+│   │   │       │   └── sessions.repository.ts
 │   │   │       ├── cleanup/
 │   │   │       │   ├── cleanup.module.ts
 │   │   │       │   ├── cleanup.controller.ts
@@ -306,10 +305,10 @@ server/
 │       │   │   └── feedback/                   # loading-state, empty-state, error-state (có Retry)
 │       │   ├── features/
 │       │   │   ├── auth/            { components, hooks, services, schemas, types }
-│       │   │   ├── dashboard/       { components: server-status-card, cpu-card, memory-card,
-│       │   │   │                      disk-card, capacity-card, active-users-table }
+│       │   │   ├── dashboard/       { components: dashboard-page-content, server-dashboard, *-tile,
+│       │   │   │                      resource-history-charts, disks-card, capacity-card, active-users-card }
 │       │   │   ├── servers/
-│       │   │   ├── monitoring/      { hooks: use-server-metrics, use-metric-history }
+│       │   │   ├── monitoring/      { services, hooks: use-monitoring-queries, use-server-subscription; live-points }
 │       │   │   ├── users/           # resource usage theo user
 │       │   │   ├── admin-users/
 │       │   │   ├── permissions/
@@ -318,7 +317,7 @@ server/
 │       │   │   ├── alerts/
 │       │   │   ├── audit-log/
 │       │   │   ├── settings/
-│       │   │   └── realtime/        { hooks: use-realtime, use-server-subscription }
+│       │   │   └── realtime/        { hooks: use-realtime-connection; components: realtime-connection }
 │       │   ├── hooks/                          # hook chung: use-debounce, use-media-query
 │       │   ├── services/
 │       │   │   ├── http-client.ts              # fetch wrapper: bóc ApiResponse, refresh token, ApiError

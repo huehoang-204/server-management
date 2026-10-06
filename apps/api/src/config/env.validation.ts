@@ -11,6 +11,22 @@ const ENCRYPTION_KEY_BYTES = 32;
  * Validate biến môi trường lúc khởi động. Thiếu hoặc sai → app không start.
  * Biến của các phase sau (JWT, ENCRYPTION_KEY, ...) được thêm vào đây khi module tương ứng dùng tới.
  */
+/** Cặp ngưỡng phần trăm WARNING < CRITICAL. */
+function thresholdSchema(
+  prefix: string,
+  warning: number,
+  critical: number,
+): Record<string, Joi.NumberSchema> {
+  return {
+    [`${prefix}_WARNING`]: Joi.number().min(0).max(100).default(warning),
+    [`${prefix}_CRITICAL`]: Joi.number()
+      .min(0)
+      .max(100)
+      .default(critical)
+      .greater(Joi.ref(`${prefix}_WARNING`)),
+  };
+}
+
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
   APP_HOST: Joi.string().hostname().default('127.0.0.1'),
@@ -43,4 +59,15 @@ export const envValidationSchema = Joi.object({
     ),
   SSH_CONNECT_TIMEOUT: Joi.string().pattern(DURATION_PATTERN).default('10s'),
   SSH_COMMAND_TIMEOUT: Joi.string().pattern(DURATION_PATTERN).default('30s'),
+  SERVER_MONITOR_INTERVAL: Joi.number().integer().min(1_000).default(5_000),
+  METRIC_PERSIST_INTERVAL: Joi.number().integer().min(10_000).default(60_000),
+  METRIC_RETENTION_DAYS: Joi.number().integer().min(1).max(3650).default(30),
+  SERVER_OFFLINE_AFTER_FAILURES: Joi.number().integer().min(1).default(3),
+  USER_ACTIVE_CPU_PERCENT: Joi.number().min(0).default(10),
+  USER_ACTIVE_RSS_MB: Joi.number().min(0).default(256),
+  MONITORING_ENABLED: Joi.boolean().default(true),
+  ...thresholdSchema('ALERT_CPU', 80, 90),
+  ...thresholdSchema('ALERT_MEMORY', 80, 90),
+  ...thresholdSchema('ALERT_DISK', 80, 90),
+  ...thresholdSchema('ALERT_GPU_MEMORY', 85, 95),
 });

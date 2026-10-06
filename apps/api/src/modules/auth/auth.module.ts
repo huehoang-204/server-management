@@ -32,6 +32,12 @@ import { TokenService } from './token.service';
     RefreshTokenCookieService,
     JwtAuthGuard,
   ],
-  exports: [JwtAuthGuard, PasswordHasherService, PasswordResetService, SessionService],
+  exports: [
+    JwtAuthGuard,
+    PasswordHasherService,
+    PasswordResetService,
+    SessionService,
+    TokenService,
+  ],
 })
 export class AuthModule {}

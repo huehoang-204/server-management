@@ -9,6 +9,7 @@ import { PermissionsModule } from '../permissions/permissions.module';
 import { ServerAdministrationService } from './server-administration.service';
 import { ServerCredentialService } from './server-credential.service';
 import { ServerHealthService } from './server-health.service';
+import { ServerStatusService } from './server-status.service';
 import { ServersQueryService } from './servers-query.service';
 import { ServersController } from './servers.controller';
 import { ServersRepository } from './servers.repository';
@@ -22,7 +23,13 @@ import { ServersRepository } from './servers.repository';
     ServerAdministrationService,
     ServerCredentialService,
     ServerHealthService,
+    ServerStatusService,
   ],
-  exports: [ServersQueryService, ServerCredentialService],
+  exports: [
+    ServersQueryService,
+    ServerCredentialService,
+    ServerStatusService,
+    ServerConnectionModule,
+  ],
 })
 export class ServersModule {}

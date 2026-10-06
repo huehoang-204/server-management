@@ -39,7 +39,11 @@ function setup(options: {
   const tokens = {
     verifyAccessToken: jest.fn(
       async () =>
-        options.verification ?? { valid: true, payload: { sub: 'user-1', username: 'alice' } },
+        options.verification ?? {
+          valid: true,
+          payload: { sub: 'user-1', username: 'alice' },
+          expiresAt: new Date(Date.now() + 60_000),
+        },
     ),
   } as unknown as TokenService;
   const users = {
