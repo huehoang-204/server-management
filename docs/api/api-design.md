@@ -28,14 +28,16 @@
 
 ### Auth
 
-| Method | Path                           | Quyền                        | Ghi chú                               |
-| ------ | ------------------------------ | ---------------------------- | ------------------------------------- |
-| POST   | `/auth/login`                  | public, rate limit 5/phút/IP | trả `accessToken`, set cookie refresh |
-| POST   | `/auth/refresh`                | cookie                       | rotate refresh token                  |
-| POST   | `/auth/logout`                 | đăng nhập                    | revoke family hiện tại                |
-| GET    | `/auth/me`                     | đăng nhập                    | user + role + danh sách permission    |
-| POST   | `/auth/change-password`        | đăng nhập                    | yêu cầu mật khẩu cũ                   |
-| POST   | `/auth/password-reset/confirm` | public, rate limit           | `{ token, newPassword }`              |
+| Method | Path                           | Quyền                                   | Ghi chú                                 |
+| ------ | ------------------------------ | --------------------------------------- | --------------------------------------- |
+| POST   | `/auth/login`                  | public, rate limit 5/phút/IP            | trả `accessToken`, set cookie refresh   |
+| POST   | `/auth/refresh`                | cookie, rate limit 30/phút              | rotate refresh token, trả `AuthSession` |
+| POST   | `/auth/logout`                 | public (dùng refresh cookie)            | revoke family hiện tại, xoá cookie      |
+| GET    | `/auth/me`                     | đăng nhập (kể cả khi phải đổi mật khẩu) | `CurrentUser`                           |
+| POST   | `/auth/change-password`        | đăng nhập, rate limit 5/phút            | thu hồi mọi phiên cũ, trả phiên mới     |
+| POST   | `/auth/password-reset/confirm` | public, rate limit                      | `{ token, newPassword }` — Phase 4      |
+
+`AuthSession = { accessToken, expiresIn, user: CurrentUser }`. Refresh token **không** bao giờ nằm trong body — chỉ trong cookie `sms_refresh_token` (Path `/api/auth`).
 
 ### Users (`/admin/users` trên UI)
 
@@ -150,9 +152,9 @@ Không tồn tại endpoint nhận `command` hay `path` tự do.
 
 | Code                                                                                                                                                          | HTTP |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| `VALIDATION_FAILED`                                                                                                                                           | 400  |
-| `UNAUTHORIZED`, `TOKEN_EXPIRED`, `INVALID_CREDENTIALS`                                                                                                        | 401  |
-| `FORBIDDEN`, `ACCOUNT_DISABLED`                                                                                                                               | 403  |
+| `VALIDATION_FAILED`, `INVALID_CURRENT_PASSWORD`                                                                                                               | 400  |
+| `UNAUTHORIZED`, `TOKEN_EXPIRED` (client nên refresh), `INVALID_CREDENTIALS`                                                                                   | 401  |
+| `FORBIDDEN`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`                                                                                                   | 403  |
 | `USER_NOT_FOUND`, `SERVER_NOT_FOUND`, `ACCESS_NOT_FOUND`, `CLEANUP_JOB_NOT_FOUND`                                                                             | 404  |
 | `USERNAME_TAKEN`, `EMAIL_TAKEN`, `ACCESS_ALREADY_GRANTED`, `LINUX_USERNAME_TAKEN`, `CLEANUP_INVALID_STATE`, `CLEANUP_SCAN_EXPIRED`, `CLEANUP_ALREADY_RUNNING` | 409  |
 | `CLEANUP_ITEM_NOT_ALLOWED`                                                                                                                                    | 422  |

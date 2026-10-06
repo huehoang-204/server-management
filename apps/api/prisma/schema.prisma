@@ -128,6 +128,8 @@ enum AlertStatus {
 enum ActorType {
   USER
   SYSTEM
+  /// Chưa xác thực: đăng nhập sai username, token bị dùng lại...
+  ANONYMOUS
 }
 
 enum AuditAction {

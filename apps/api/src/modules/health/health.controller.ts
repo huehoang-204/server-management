@@ -2,6 +2,7 @@ import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
 import { type HealthReport } from '@sms/shared-types';
 import { type Response } from 'express';
 
+import { Public } from '../../common/decorators/public.decorator';
 import { SkipResponseEnvelope } from '../../common/decorators/skip-response-envelope.decorator';
 
 import { HealthService } from './health.service';
@@ -10,6 +11,7 @@ import { HealthService } from './health.service';
 export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
+  @Public()
   @Get()
   @SkipResponseEnvelope()
   async getHealth(@Res({ passthrough: true }) response: Response): Promise<HealthReport> {

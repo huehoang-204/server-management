@@ -1,13 +1,8 @@
-import { APP_INFO } from '@/config/app-info';
+import { redirect } from 'next/navigation';
 
-/** Trang tạm của Phase 2. Phase 3 thay bằng redirect tới /login hoặc /dashboard. */
+import { DEFAULT_AUTHENTICATED_ROUTE } from '@/config/routes';
+
+/** AuthGuard của trang đích sẽ chuyển về /login nếu chưa đăng nhập. */
 export default function HomePage() {
-  return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold">{APP_INFO.name}</h1>
-        <p className="mt-2 text-muted-foreground">{APP_INFO.organization}</p>
-      </div>
-    </main>
-  );
+  redirect(DEFAULT_AUTHENTICATED_ROUTE);
 }

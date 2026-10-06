@@ -1,6 +1,7 @@
 import { type ConfigType } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { type NestExpressApplication } from '@nestjs/platform-express';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 
@@ -17,6 +18,7 @@ async function bootstrap(): Promise<void> {
   // Chỉ tin X-Forwarded-For từ Nginx chạy cùng máy → IP thật cho audit log / rate limit.
   app.set('trust proxy', 'loopback');
   app.use(helmet());
+  app.use(cookieParser());
   app.enableCors({ origin: config.frontendUrl, credentials: true });
   app.enableShutdownHooks();
 

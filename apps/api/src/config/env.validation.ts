@@ -1,5 +1,10 @@
 import Joi from 'joi';
 
+import { DURATION_PATTERN } from './duration';
+
+/** HS256 cần secret đủ dài; sinh bằng scripts/dev/generate-secrets.sh. */
+const MIN_SECRET_LENGTH = 32;
+
 /**
  * Validate biến môi trường lúc khởi động. Thiếu hoặc sai → app không start.
  * Biến của các phase sau (JWT, ENCRYPTION_KEY, ...) được thêm vào đây khi module tương ứng dùng tới.
@@ -15,4 +20,12 @@ export const envValidationSchema = Joi.object({
   DATABASE_URL: Joi.string()
     .uri({ scheme: ['postgresql', 'postgres'] })
     .required(),
+  JWT_SECRET: Joi.string().min(MIN_SECRET_LENGTH).required(),
+  JWT_REFRESH_SECRET: Joi.string()
+    .min(MIN_SECRET_LENGTH)
+    .invalid(Joi.ref('JWT_SECRET'))
+    .required()
+    .messages({ 'any.invalid': 'JWT_REFRESH_SECRET phải khác JWT_SECRET' }),
+  JWT_ACCESS_TTL: Joi.string().pattern(DURATION_PATTERN).default('15m'),
+  JWT_REFRESH_TTL: Joi.string().pattern(DURATION_PATTERN).default('7d'),
 });

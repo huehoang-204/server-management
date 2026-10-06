@@ -84,7 +84,14 @@ Không bao giờ dùng `prisma migrate reset` hoặc `prisma db push --accept-da
 
 ## 6. Seed
 
-Chưa có — sẽ thêm ở Phase 3–4 (role, permission, super admin lấy từ `SEED_ADMIN_*`).
+Tạo 6 role hệ thống và super admin đầu tiên (idempotent — chạy lại không ghi đè user đã có):
+
+```bash
+# .env: SEED_ADMIN_USERNAME, SEED_ADMIN_EMAIL, SEED_ADMIN_FULL_NAME, SEED_ADMIN_PASSWORD (≥ 12 ký tự)
+npm run db:seed
+```
+
+Super admin bị buộc đổi mật khẩu ở lần đăng nhập đầu. Xoá `SEED_ADMIN_PASSWORD` khỏi `.env` sau khi seed.
 
 ## 7. Development
 
@@ -122,9 +129,9 @@ Dự án **không** dùng Docker (không Dockerfile, không docker-compose, khô
 
 ## Trạng thái phase
 
-| Phase | Nội dung                                                         | Trạng thái |
-| ----- | ---------------------------------------------------------------- | ---------- |
-| 1     | Phân tích, kiến trúc, database, API design                       | ✅         |
-| 2     | Monorepo, NestJS, Next.js, Prisma schema + migration, lint, env  | ✅         |
-| 3     | Authentication                                                   | ⏳         |
-| 4–10  | RBAC, Server, Monitoring, Realtime, Access, Cleanup, Alert/Audit | ⏳         |
+| Phase | Nội dung                                                                        | Trạng thái |
+| ----- | ------------------------------------------------------------------------------- | ---------- |
+| 1     | Phân tích, kiến trúc, database, API design                                      | ✅         |
+| 2     | Monorepo, NestJS, Next.js, Prisma schema + migration, lint, env                 | ✅         |
+| 3     | Authentication (login, refresh rotation, logout, đổi mật khẩu, audit đăng nhập) | ✅         |
+| 4–10  | RBAC, Server, Monitoring, Realtime, Access, Cleanup, Alert/Audit                | ⏳         |

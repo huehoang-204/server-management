@@ -16,6 +16,26 @@ export const ERROR_DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     status: HttpStatus.UNAUTHORIZED,
     defaultMessage: 'Chưa đăng nhập hoặc phiên đã hết hạn',
   },
+  [ErrorCode.TOKEN_EXPIRED]: {
+    status: HttpStatus.UNAUTHORIZED,
+    defaultMessage: 'Phiên đăng nhập đã hết hạn',
+  },
+  [ErrorCode.INVALID_CREDENTIALS]: {
+    status: HttpStatus.UNAUTHORIZED,
+    defaultMessage: 'Tên đăng nhập hoặc mật khẩu không đúng',
+  },
+  [ErrorCode.INVALID_CURRENT_PASSWORD]: {
+    status: HttpStatus.BAD_REQUEST,
+    defaultMessage: 'Mật khẩu hiện tại không đúng',
+  },
+  [ErrorCode.ACCOUNT_DISABLED]: {
+    status: HttpStatus.FORBIDDEN,
+    defaultMessage: 'Tài khoản đã bị vô hiệu hoá',
+  },
+  [ErrorCode.PASSWORD_CHANGE_REQUIRED]: {
+    status: HttpStatus.FORBIDDEN,
+    defaultMessage: 'Cần đổi mật khẩu trước khi tiếp tục',
+  },
   [ErrorCode.FORBIDDEN]: {
     status: HttpStatus.FORBIDDEN,
     defaultMessage: 'Không có quyền thực hiện thao tác này',

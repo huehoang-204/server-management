@@ -45,10 +45,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const code = HTTP_STATUS_TO_ERROR_CODE[status] ?? ErrorCode.INTERNAL_ERROR;
-      const message =
-        status >= HttpStatus.INTERNAL_SERVER_ERROR
-          ? ERROR_DEFINITIONS[code].defaultMessage
-          : exception.message;
+      const useDefaultMessage =
+        status >= HttpStatus.INTERNAL_SERVER_ERROR || status === HttpStatus.TOO_MANY_REQUESTS;
+      const message = useDefaultMessage
+        ? ERROR_DEFINITIONS[code].defaultMessage
+        : exception.message;
       return { status, body: { code, message } };
     }
 

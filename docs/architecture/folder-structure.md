@@ -5,20 +5,21 @@
 
 ## 1. Thay đổi so với cấu trúc gợi ý (và lý do)
 
-| Thay đổi                                                                                                         | Lý do                                                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Thêm `modules/server-access/`                                                                                    | Phase 8 cần domain riêng cho quan hệ N:N User ↔ Server; nhét vào `servers` hay `users` sẽ làm một module ôm hai aggregate                                               |
-| Thêm `modules/settings/`                                                                                         | Nơi duy nhất expose ngưỡng/interval cho frontend (`GET /settings/thresholds`)                                                                                           |
-| Thêm `infrastructure/server-connection/`                                                                         | Chứa interface `ServerConnection`, factory, pool, `LocalConnection`. `infrastructure/ssh/` chỉ còn là **một** implementation → không module nào phụ thuộc trực tiếp SSH |
-| Thêm `infrastructure/crypto/`                                                                                    | Mã hoá credential server; không thuộc database hay ssh                                                                                                                  |
-| `infrastructure/linux/` tổ chức theo `operations/` + `collectors/` + `parsers/` + `cleanup/` thay vì `services/` | Linux layer không "làm nghiệp vụ", nó định nghĩa **operation đã allowlist** và **parse output**. Tên `services/` dễ khiến logic nghiệp vụ trôi xuống đây                |
-| Thêm `scripts/server-agent/`                                                                                     | Wrapper script cài trên server đích cho thao tác đặc quyền (sudoers). Là code chạy trên Linux, không thuộc `apps/api`                                                   |
-| `apps/api/test/` + `__fixtures__/`                                                                               | Parser phải có unit test với output thật của `ps`, `df`, `/proc/*`                                                                                                      |
-| Package manager: **npm workspaces** (lockfile `package-lock.json`)                                               | Máy chưa có pnpm; npm 10 đủ cho 2 app + 3 package, không cần Turborepo ở v1                                                                                             |
-| Thêm `modules/health/`                                                                                           | `GET /api/health` cho deploy script và giám sát                                                                                                                         |
-| `ecosystem.config.js` ở root                                                                                     | Cấu hình PM2 là config cấp project (cùng loại với `package.json`); `pm2 start ecosystem.config.js` chạy từ root                                                         |
-| `scripts/deploy/` (nginx, postgres) + `deploy.sh`, `backup-db.sh`, `restore-db.sh`, `health-check.sh`            | Deploy trực tiếp trên Ubuntu, **không Docker** — xem [deployment.md](deployment.md)                                                                                     |
-| **Không có** `Dockerfile`, `docker-compose.yml`, config container/Kubernetes                                     | Theo yêu cầu triển khai                                                                                                                                                 |
+| Thay đổi                                                                                                         | Lý do                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thêm `modules/server-access/`                                                                                    | Phase 8 cần domain riêng cho quan hệ N:N User ↔ Server; nhét vào `servers` hay `users` sẽ làm một module ôm hai aggregate                                                   |
+| Thêm `modules/settings/`                                                                                         | Nơi duy nhất expose ngưỡng/interval cho frontend (`GET /settings/thresholds`)                                                                                               |
+| Thêm `infrastructure/server-connection/`                                                                         | Chứa interface `ServerConnection`, factory, pool, `LocalConnection`. `infrastructure/ssh/` chỉ còn là **một** implementation → không module nào phụ thuộc trực tiếp SSH     |
+| Thêm `infrastructure/crypto/`                                                                                    | Mã hoá credential server; không thuộc database hay ssh                                                                                                                      |
+| `infrastructure/linux/` tổ chức theo `operations/` + `collectors/` + `parsers/` + `cleanup/` thay vì `services/` | Linux layer không "làm nghiệp vụ", nó định nghĩa **operation đã allowlist** và **parse output**. Tên `services/` dễ khiến logic nghiệp vụ trôi xuống đây                    |
+| Thêm `scripts/server-agent/`                                                                                     | Wrapper script cài trên server đích cho thao tác đặc quyền (sudoers). Là code chạy trên Linux, không thuộc `apps/api`                                                       |
+| `apps/api/test/` + `__fixtures__/`                                                                               | Parser phải có unit test với output thật của `ps`, `df`, `/proc/*`                                                                                                          |
+| Package manager: **npm workspaces** (lockfile `package-lock.json`)                                               | Máy chưa có pnpm; npm 10 đủ cho 2 app + 3 package, không cần Turborepo ở v1                                                                                                 |
+| `JwtAuthGuard` nằm ở `modules/auth/guards/`, không ở `common/guards/`                                            | Guard cần `TokenService` và `UsersRepository`; đặt trong `common/` sẽ tạo phụ thuộc `common → modules` (vi phạm quy tắc layer). `common/` chỉ giữ decorator/type dùng chung |
+| Thêm `modules/health/`                                                                                           | `GET /api/health` cho deploy script và giám sát                                                                                                                             |
+| `ecosystem.config.js` ở root                                                                                     | Cấu hình PM2 là config cấp project (cùng loại với `package.json`); `pm2 start ecosystem.config.js` chạy từ root                                                             |
+| `scripts/deploy/` (nginx, postgres) + `deploy.sh`, `backup-db.sh`, `restore-db.sh`, `health-check.sh`            | Deploy trực tiếp trên Ubuntu, **không Docker** — xem [deployment.md](deployment.md)                                                                                         |
+| **Không có** `Dockerfile`, `docker-compose.yml`, config container/Kubernetes                                     | Theo yêu cầu triển khai                                                                                                                                                     |
 
 ## 2. Cây thư mục
 
@@ -52,13 +53,12 @@ server/
 │   │   │   │   │   └── metadata-keys.ts
 │   │   │   │   ├── decorators/
 │   │   │   │   │   ├── public.decorator.ts
+│   │   │   │   │   ├── allow-pending-password-change.decorator.ts
 │   │   │   │   │   ├── roles.decorator.ts
 │   │   │   │   │   ├── permissions.decorator.ts
+│   │   │   │   │   ├── request-meta.decorator.ts     # IP + user-agent cho audit
 │   │   │   │   │   └── current-user.decorator.ts
-│   │   │   │   ├── guards/
-│   │   │   │   │   ├── jwt-auth.guard.ts
-│   │   │   │   │   ├── roles.guard.ts
-│   │   │   │   │   └── permissions.guard.ts
+│   │   │   │   ├── guards/                          # (Phase 4) roles.guard.ts, permissions.guard.ts
 │   │   │   │   ├── filters/
 │   │   │   │   │   └── all-exceptions.filter.ts
 │   │   │   │   ├── interceptors/
@@ -148,12 +148,14 @@ server/
 │   │   │       ├── auth/
 │   │   │       │   ├── auth.module.ts
 │   │   │       │   ├── auth.controller.ts
-│   │   │       │   ├── auth.service.ts
-│   │   │       │   ├── token.service.ts
-│   │   │       │   ├── password-reset.service.ts
-│   │   │       │   ├── password-hasher.service.ts
+│   │   │       │   ├── auth.service.ts                # login/logout/refresh/change-password + audit
+│   │   │       │   ├── session.service.ts             # phát/xoay/thu hồi refresh token
+│   │   │       │   ├── token.service.ts               # JWT + HMAC refresh token (không chạm DB)
+│   │   │       │   ├── password-hasher.service.ts     # Argon2id
 │   │   │       │   ├── refresh-token.repository.ts
-│   │   │       │   ├── strategies/jwt.strategy.ts
+│   │   │       │   ├── refresh-token-cookie.service.ts
+│   │   │       │   ├── auth.constants.ts              # rate limit, cookie, grace window
+│   │   │       │   ├── guards/jwt-auth.guard.ts       # global (APP_GUARD) — xem ghi chú §1
 │   │   │       │   └── dto/
 │   │   │       ├── users/
 │   │   │       │   ├── users.module.ts

@@ -7,7 +7,10 @@ import { Providers } from './providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: `${APP_INFO.name} – ${APP_INFO.organization}`,
+  title: {
+    default: `${APP_INFO.name} – ${APP_INFO.organization}`,
+    template: `%s · ${APP_INFO.name}`,
+  },
   description: 'Quản lý và giám sát server của Lab',
 };
 

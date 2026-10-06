@@ -332,16 +332,24 @@ Collector là interface `MetricCollector<T>`; thêm `GpuCollector` (`nvidia-smi 
 
 ### 8.1 Auth
 
-- Password: **Argon2id**.
-- Access token JWT 15 phút, giữ trong memory phía FE.
-- Refresh token: chuỗi ngẫu nhiên, lưu **hash** trong DB, gửi bằng cookie `httpOnly; Secure; SameSite=Strict; Path=/api/auth`. Rotation mỗi lần refresh; dùng lại token đã rotate → revoke cả family (phát hiện token bị đánh cắp).
+- Password: **Argon2id** (OWASP: m=19 MiB, t=2, p=1). Chính sách 12–128 ký tự (`PASSWORD_POLICY` trong shared-types, dùng chung FE/BE).
+- Login: username không tồn tại vẫn chạy verify trên hash giả (chống dò username qua thời gian phản hồi); trạng thái tài khoản (DISABLED/ARCHIVED) chỉ tiết lộ khi mật khẩu đúng.
+- Access token JWT HS256 15 phút (`iss`/`aud` cố định), giữ trong memory phía FE — không localStorage.
+- Refresh token: 48 byte ngẫu nhiên, lưu **HMAC-SHA256** (khoá `JWT_REFRESH_SECRET`) trong DB, gửi bằng cookie `httpOnly; Secure (production); SameSite=Strict; Path=/api/auth`. Rotation mỗi lần refresh, cập nhật nguyên tử (chỉ một request thắng khi refresh song song).
+  - Token **đã bị xoay** được gửi lại sau 10 giây → coi là bị đánh cắp: thu hồi cả family + audit `LOGIN/DENIED (REFRESH_TOKEN_REUSE)`.
+  - Trong 10 giây → coi là hai tab refresh cùng lúc: chỉ trả 401, không thu hồi.
+  - Token bị thu hồi do logout/đổi mật khẩu → chỉ 401.
+  - Frontend tuần tự hoá refresh giữa các tab bằng Web Locks API.
+- `mustChangePassword = true` (super admin seed, sau khi admin reset) → `JwtAuthGuard` chặn mọi route trừ route có `@AllowPendingPasswordChange()` (`/auth/me`, `/auth/change-password`).
+- Đổi mật khẩu → thu hồi mọi refresh token của user và cấp phiên mới.
+- `JwtAuthGuard` tải lại user mỗi request → disable user có hiệu lực ngay, không chờ access token hết hạn.
 - Production: Nginx phục vụ `/` và `/api/` trên cùng domain → cookie same-origin. Development: Next rewrite `/api/*` → `localhost:4000` để mô phỏng cùng hành vi. NestJS dùng `setGlobalPrefix('api')`.
-- Rate limit (`@nestjs/throttler`): login, refresh, reset password, cleanup execute, access grant.
+- Rate limit (`@nestjs/throttler`, theo IP thật sau Nginx): mặc định 300/phút; login 5/phút, refresh 30/phút, change-password 5/phút; sau này: reset password, cleanup execute, access grant.
 - Disable/archive user → revoke toàn bộ refresh token.
 
 ### 8.2 Authorization
 
-- `JwtAuthGuard` global; route public đánh dấu `@Public()`.
+- `JwtAuthGuard` global (đăng ký `APP_GUARD` trong `AuthModule`); route public đánh dấu `@Public()`.
 - `PermissionsGuard` global đọc `@Permissions(...)`; `RolesGuard` đọc `@Roles(...)` (dùng hạn chế, ưu tiên permission).
 - Không bypass ngầm cho `SUPER_ADMIN`: seed gán đủ permission cho role đó.
 - Rule bảo vệ: không ai sửa/disable chính mình thành mất quyền admin; `ADMIN` không tác động `SUPER_ADMIN`.
