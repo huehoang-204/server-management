@@ -1,0 +1,580 @@
+// Server Management System – AIoT Lab
+// Thiết kế: docs/database/database-design.md
+// Connection URL nằm trong prisma.config.ts (Prisma 7), không đặt trong file này.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =============================================================================
+// Enums
+// =============================================================================
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  ARCHIVED
+}
+
+enum ServerStatus {
+  UNKNOWN
+  ONLINE
+  DEGRADED
+  OFFLINE
+  MAINTENANCE
+  DECOMMISSIONED
+}
+
+enum ConnectionType {
+  SSH
+  LOCAL
+  AGENT
+}
+
+enum CredentialType {
+  PRIVATE_KEY
+}
+
+enum AccessType {
+  SSH
+}
+
+enum AccessStatus {
+  PENDING
+  ACTIVE
+  FAILED
+  REVOKED
+  EXPIRED
+}
+
+enum SessionStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum UserActivityState {
+  ONLINE_IDLE
+  ONLINE_ACTIVE
+  BACKGROUND_ONLY
+}
+
+enum CleanupJobStatus {
+  SCANNING
+  SCANNED
+  AWAITING_CONFIRMATION
+  CONFIRMED
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum CleanupCategory {
+  TEMP_FILES
+  APT_CACHE
+  JOURNAL_LOGS
+  OLD_LOGS
+  DOCKER_IMAGES
+  DOCKER_CONTAINERS
+  DOCKER_VOLUMES
+  USER_CACHE
+  TRASH
+  LARGE_FILES
+  OLD_FILES
+}
+
+enum SafetyLevel {
+  SAFE
+  REVIEW
+  DANGEROUS
+}
+
+enum CleanupItemStatus {
+  PENDING
+  SKIPPED
+  DELETED
+  FAILED
+}
+
+enum AlertType {
+  CPU_HIGH
+  MEMORY_HIGH
+  DISK_HIGH
+  LOAD_HIGH
+  SERVER_OFFLINE
+  USER_QUOTA_EXCEEDED
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum ActorType {
+  USER
+  SYSTEM
+}
+
+enum AuditAction {
+  LOGIN
+  LOGIN_FAILED
+  LOGOUT
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_CHANGED
+  CREATE_USER
+  UPDATE_USER
+  DISABLE_USER
+  ENABLE_USER
+  ARCHIVE_USER
+  CHANGE_ROLE
+  CHANGE_PERMISSION
+  CREATE_SERVER
+  UPDATE_SERVER
+  UPDATE_SERVER_CREDENTIAL
+  DECOMMISSION_SERVER
+  GRANT_SERVER_ACCESS
+  UPDATE_SERVER_ACCESS
+  REVOKE_SERVER_ACCESS
+  EXPIRE_SERVER_ACCESS
+  CLEANUP_SCAN
+  CLEANUP_CONFIRM
+  RUN_CLEANUP
+  DELETE_CACHE
+  ACKNOWLEDGE_ALERT
+  ACCESS_DENIED
+}
+
+enum AuditStatus {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+// =============================================================================
+// Identity & RBAC
+// =============================================================================
+
+model User {
+  id                 String     @id @default(uuid()) @db.Uuid
+  username           String     @unique @db.VarChar(64)
+  fullName           String     @db.VarChar(128)
+  email              String     @unique @db.VarChar(255)
+  passwordHash       String
+  status             UserStatus @default(ACTIVE)
+  roleId             String     @db.Uuid
+  mustChangePassword Boolean    @default(false)
+  lastLoginAt        DateTime?  @db.Timestamptz(3)
+  archivedAt         DateTime?  @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
+
+  role                     Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  refreshTokens            RefreshToken[]
+  passwordResetTokens      PasswordResetToken[] @relation("PasswordResetTokenOwner")
+  createdPasswordResets    PasswordResetToken[] @relation("PasswordResetTokenCreator")
+  serverAccesses           ServerAccess[]       @relation("ServerAccessUser")
+  grantedServerAccesses    ServerAccess[]       @relation("ServerAccessGrantedBy")
+  revokedServerAccesses    ServerAccess[]       @relation("ServerAccessRevokedBy")
+  grantedRolePermissions   RolePermission[]
+  requestedCleanupJobs     CleanupJob[]         @relation("CleanupJobRequestedBy")
+  confirmedCleanupJobs     CleanupJob[]         @relation("CleanupJobConfirmedBy")
+  acknowledgedAlerts       Alert[]
+  auditLogs                AuditLog[]
+
+  @@index([status])
+  @@index([roleId])
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(64)
+  name        String   @db.VarChar(128)
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  users           User[]
+  rolePermissions RolePermission[]
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(64)
+  group       String   @db.VarChar(32)
+  description String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  rolePermissions RolePermission[]
+}
+
+model RolePermission {
+  roleId       String   @db.Uuid
+  permissionId String   @db.Uuid
+  grantedById  String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  grantedBy  User?      @relation(fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  tokenHash    String    @unique @db.VarChar(128)
+  familyId     String    @db.Uuid
+  expiresAt    DateTime  @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  replacedById String?   @db.Uuid
+  ipAddress    String?   @db.VarChar(64)
+  userAgent    String?   @db.VarChar(512)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  tokenHash   String    @unique @db.VarChar(128)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  usedAt      DateTime? @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  user      User  @relation("PasswordResetTokenOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("PasswordResetTokenCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+// =============================================================================
+// Server inventory
+// =============================================================================
+
+model Server {
+  id                  String         @id @default(uuid()) @db.Uuid
+  name                String         @unique @db.VarChar(64)
+  hostname            String         @db.VarChar(255)
+  ipAddress           String?        @db.VarChar(64)
+  sshPort             Int            @default(22)
+  connectionType      ConnectionType @default(SSH)
+  sshUsername         String?        @db.VarChar(32)
+  hostKeyFingerprint  String?        @db.VarChar(128)
+  status              ServerStatus   @default(UNKNOWN)
+  osName              String?        @db.VarChar(64)
+  osVersion           String?        @db.VarChar(64)
+  kernelVersion       String?        @db.VarChar(128)
+  cpuCores            Int?
+  totalMemoryBytes    BigInt?
+  bootedAt            DateTime?      @db.Timestamptz(3)
+  lastSeenAt          DateTime?      @db.Timestamptz(3)
+  consecutiveFailures Int            @default(0)
+  monitoringEnabled   Boolean        @default(true)
+  description         String?
+  location            String?        @db.VarChar(128)
+  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime       @updatedAt @db.Timestamptz(3)
+
+  credential        ServerCredential?
+  accesses          ServerAccess[]
+  metrics           ServerMetric[]
+  sessions          UserSession[]
+  userUsages        UserResourceUsage[]
+  userStorageUsages UserStorageUsage[]
+  cleanupJobs       CleanupJob[]
+  alerts            Alert[]
+  auditLogs         AuditLog[]
+
+  @@index([status])
+}
+
+/// Secret tách bảng riêng để không bao giờ bị select kèm Server.
+model ServerCredential {
+  serverId             String         @id @db.Uuid
+  type                 CredentialType
+  encryptedSecret      Bytes
+  iv                   Bytes
+  authTag              Bytes
+  keyVersion           Int            @default(1)
+  publicKeyFingerprint String?        @db.VarChar(128)
+  rotatedAt            DateTime?      @db.Timestamptz(3)
+  createdAt            DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(3)
+
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+}
+
+// =============================================================================
+// Server access (User N:N Server)
+// =============================================================================
+
+model ServerAccess {
+  id                String       @id @default(uuid()) @db.Uuid
+  userId            String       @db.Uuid
+  serverId          String       @db.Uuid
+  linuxUsername     String       @db.VarChar(32)
+  accessType        AccessType   @default(SSH)
+  status            AccessStatus @default(PENDING)
+  homeDirectory     String       @db.VarChar(255)
+  sshPublicKey      String?
+  storageQuotaBytes BigInt?
+  cpuLimitPercent   Int?
+  memoryLimitBytes  BigInt?
+  expiresAt         DateTime?    @db.Timestamptz(3)
+  grantedById       String?      @db.Uuid
+  grantedAt         DateTime?    @db.Timestamptz(3)
+  revokedById       String?      @db.Uuid
+  revokedAt         DateTime?    @db.Timestamptz(3)
+  revokeReason      String?      @db.VarChar(255)
+  lastSyncedAt      DateTime?    @db.Timestamptz(3)
+  syncError         String?
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
+
+  user      User   @relation("ServerAccessUser", fields: [userId], references: [id], onDelete: Restrict)
+  server    Server @relation(fields: [serverId], references: [id], onDelete: Restrict)
+  grantedBy User?  @relation("ServerAccessGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+  revokedBy User?  @relation("ServerAccessRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+
+  sessions      UserSession[]
+  usages        UserResourceUsage[]
+  storageUsages UserStorageUsage[]
+
+  @@unique([userId, serverId])
+  @@unique([serverId, linuxUsername])
+  @@index([serverId, status])
+  @@index([status, expiresAt])
+}
+
+// =============================================================================
+// Monitoring (time-series)
+// =============================================================================
+
+model ServerMetric {
+  id                   BigInt   @id @default(autoincrement())
+  serverId             String   @db.Uuid
+  collectedAt          DateTime @db.Timestamptz(3)
+  cpuUsagePercent      Float    @db.Real
+  load1                Float    @db.Real
+  load5                Float    @db.Real
+  load15               Float    @db.Real
+  memoryTotalBytes     BigInt
+  memoryUsedBytes      BigInt
+  memoryAvailableBytes BigInt
+  swapTotalBytes       BigInt
+  swapUsedBytes        BigInt
+  networkRxBytesPerSec BigInt
+  networkTxBytesPerSec BigInt
+  uptimeSeconds        Int
+  processCount         Int
+  onlineUserCount      Int
+  activeUserCount      Int
+
+  server Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  disks  DiskMetric[]
+
+  @@index([serverId, collectedAt(sort: Desc)])
+}
+
+model DiskMetric {
+  id             BigInt @id @default(autoincrement())
+  serverMetricId BigInt
+  mountPoint     String @db.VarChar(255)
+  filesystem     String @db.VarChar(255)
+  totalBytes     BigInt
+  usedBytes      BigInt
+  availableBytes BigInt
+  usagePercent   Float  @db.Real
+
+  serverMetric ServerMetric @relation(fields: [serverMetricId], references: [id], onDelete: Cascade)
+
+  @@index([serverMetricId])
+}
+
+model UserResourceUsage {
+  id             BigInt            @id @default(autoincrement())
+  serverId       String            @db.Uuid
+  serverAccessId String?           @db.Uuid
+  linuxUsername  String            @db.VarChar(32)
+  collectedAt    DateTime          @db.Timestamptz(3)
+  cpuPercent     Float             @db.Real
+  memoryRssBytes BigInt
+  processCount   Int
+  activityState  UserActivityState
+
+  server       Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  serverAccess ServerAccess? @relation(fields: [serverAccessId], references: [id], onDelete: SetNull)
+
+  @@index([serverId, collectedAt])
+  @@index([serverId, linuxUsername, collectedAt])
+}
+
+model UserStorageUsage {
+  id             BigInt   @id @default(autoincrement())
+  serverId       String   @db.Uuid
+  serverAccessId String?  @db.Uuid
+  linuxUsername  String   @db.VarChar(32)
+  path           String   @db.VarChar(255)
+  usedBytes      BigInt
+  measuredAt     DateTime @db.Timestamptz(3)
+  durationMs     Int
+
+  server       Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  serverAccess ServerAccess? @relation(fields: [serverAccessId], references: [id], onDelete: SetNull)
+
+  @@index([serverId, linuxUsername, measuredAt(sort: Desc)])
+}
+
+model UserSession {
+  id             String        @id @default(uuid()) @db.Uuid
+  serverId       String        @db.Uuid
+  serverAccessId String?       @db.Uuid
+  linuxUsername  String        @db.VarChar(32)
+  tty            String        @db.VarChar(64)
+  remoteHost     String?       @db.VarChar(255)
+  loginAt        DateTime      @db.Timestamptz(3)
+  lastSeenAt     DateTime      @db.Timestamptz(3)
+  logoutAt       DateTime?     @db.Timestamptz(3)
+  status         SessionStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+
+  server       Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  serverAccess ServerAccess? @relation(fields: [serverAccessId], references: [id], onDelete: SetNull)
+
+  @@unique([serverId, linuxUsername, tty, loginAt])
+  @@index([serverId, status])
+  @@index([serverAccessId, loginAt])
+}
+
+// =============================================================================
+// Cleanup
+// =============================================================================
+
+model CleanupJob {
+  id                    String           @id @default(uuid()) @db.Uuid
+  serverId              String           @db.Uuid
+  status                CleanupJobStatus @default(SCANNING)
+  requestedById         String           @db.Uuid
+  confirmedById         String?          @db.Uuid
+  scannedAt             DateTime?        @db.Timestamptz(3)
+  scanExpiresAt         DateTime?        @db.Timestamptz(3)
+  confirmedAt           DateTime?        @db.Timestamptz(3)
+  startedAt             DateTime?        @db.Timestamptz(3)
+  finishedAt            DateTime?        @db.Timestamptz(3)
+  totalReclaimableBytes BigInt           @default(0)
+  freedBytes            BigInt           @default(0)
+  errorMessage          String?
+  createdAt             DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime         @updatedAt @db.Timestamptz(3)
+
+  server      Server        @relation(fields: [serverId], references: [id], onDelete: Restrict)
+  requestedBy User          @relation("CleanupJobRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  confirmedBy User?         @relation("CleanupJobConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  items       CleanupItem[]
+
+  @@index([serverId, createdAt(sort: Desc)])
+  @@index([status])
+}
+
+model CleanupItem {
+  id                 String            @id @default(uuid()) @db.Uuid
+  jobId              String            @db.Uuid
+  category           CleanupCategory
+  safetyLevel        SafetyLevel
+  path               String
+  ownerLinuxUsername String?           @db.VarChar(32)
+  sizeBytes          BigInt
+  fileCount          Int
+  selected           Boolean           @default(false)
+  status             CleanupItemStatus @default(PENDING)
+  freedBytes         BigInt?
+  errorMessage       String?
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
+
+  job CleanupJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+// =============================================================================
+// Alert & Audit
+// =============================================================================
+
+model Alert {
+  id               String        @id @default(uuid()) @db.Uuid
+  serverId         String        @db.Uuid
+  type             AlertType
+  severity         AlertSeverity
+  status           AlertStatus   @default(OPEN)
+  /// '' = toàn server; mount point cho DISK_HIGH; linuxUsername cho USER_QUOTA_EXCEEDED
+  resourceKey      String        @default("") @db.VarChar(255)
+  message          String
+  observedValue    Float         @db.Real
+  thresholdValue   Float         @db.Real
+  firstTriggeredAt DateTime      @db.Timestamptz(3)
+  lastTriggeredAt  DateTime      @db.Timestamptz(3)
+  resolvedAt       DateTime?     @db.Timestamptz(3)
+  acknowledgedById String?       @db.Uuid
+  acknowledgedAt   DateTime?     @db.Timestamptz(3)
+  createdAt        DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
+
+  server         Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  acknowledgedBy User?  @relation(fields: [acknowledgedById], references: [id], onDelete: SetNull)
+
+  @@index([status, severity])
+  @@index([serverId, createdAt(sort: Desc)])
+}
+
+/// Append-only. metadata đã qua AuditMetadataSanitizer — không chứa password/token/secret.
+model AuditLog {
+  id            String      @id @default(uuid()) @db.Uuid
+  actorType     ActorType
+  actorId       String?     @db.Uuid
+  actorUsername String?     @db.VarChar(64)
+  action        AuditAction
+  status        AuditStatus
+  targetType    String?     @db.VarChar(32)
+  targetId      String?     @db.VarChar(64)
+  serverId      String?     @db.Uuid
+  ipAddress     String?     @db.VarChar(64)
+  userAgent     String?     @db.VarChar(512)
+  metadata      Json?
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  actor  User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  server Server? @relation(fields: [serverId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+  @@index([serverId, createdAt])
+}

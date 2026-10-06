@@ -1,0 +1,31 @@
+{
+  "name": "server-management",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Server Management System – AIoT Lab",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": "^20.19 || ^22.12 || >=24"
+  },
+  "prettier": "@sms/shared-config/prettier",
+  "scripts": {
+    "build:packages": "npm run build -w @sms/shared-types",
+    "build": "npm run build:packages && npm run build -w @sms/api && npm run build -w @sms/web",
+    "dev:api": "npm run start:dev -w @sms/api",
+    "dev:web": "npm run dev -w @sms/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prisma:generate": "npm run prisma:generate -w @sms/api",
+    "db:migrate:dev": "npm run db:migrate:dev -w @sms/api",
+    "db:migrate:deploy": "npm run db:migrate:deploy -w @sms/api"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  }
+}

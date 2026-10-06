@@ -1,0 +1,23 @@
+{
+  "name": "@sms/shared-types",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DTO, enum và hợp đồng API/WebSocket dùng chung giữa web và api",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src"
+  },
+  "devDependencies": {
+    "@sms/eslint-config": "*",
+    "@sms/shared-config": "*",
+    "eslint": "^9.39.5",
+    "typescript": "~6.0.3"
+  }
+}
