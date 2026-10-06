@@ -68,6 +68,46 @@ export const ERROR_DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     status: HttpStatus.BAD_REQUEST,
     defaultMessage: 'Link đặt mật khẩu không hợp lệ hoặc đã hết hạn',
   },
+  [ErrorCode.SERVER_NOT_FOUND]: {
+    status: HttpStatus.NOT_FOUND,
+    defaultMessage: 'Server không tồn tại',
+  },
+  [ErrorCode.SERVER_NAME_TAKEN]: {
+    status: HttpStatus.CONFLICT,
+    defaultMessage: 'Tên server đã được sử dụng',
+  },
+  [ErrorCode.SERVER_DECOMMISSIONED]: {
+    status: HttpStatus.CONFLICT,
+    defaultMessage: 'Server đã ngừng sử dụng',
+  },
+  [ErrorCode.INVALID_SSH_KEY]: {
+    status: HttpStatus.BAD_REQUEST,
+    defaultMessage: 'SSH private key không hợp lệ hoặc sai passphrase',
+  },
+  [ErrorCode.SERVER_CREDENTIAL_MISSING]: {
+    status: HttpStatus.CONFLICT,
+    defaultMessage: 'Server chưa được cấu hình SSH key',
+  },
+  [ErrorCode.SERVER_UNREACHABLE]: {
+    status: HttpStatus.BAD_GATEWAY,
+    defaultMessage: 'Không kết nối được tới server',
+  },
+  [ErrorCode.SERVER_AUTH_FAILED]: {
+    status: HttpStatus.BAD_GATEWAY,
+    defaultMessage: 'Server từ chối xác thực SSH key',
+  },
+  [ErrorCode.HOST_KEY_MISMATCH]: {
+    status: HttpStatus.BAD_GATEWAY,
+    defaultMessage: 'Host key của server không khớp với giá trị đã lưu',
+  },
+  [ErrorCode.SERVER_OPERATION_FAILED]: {
+    status: HttpStatus.BAD_GATEWAY,
+    defaultMessage: 'Thao tác trên server thất bại',
+  },
+  [ErrorCode.CONNECTION_TYPE_UNSUPPORTED]: {
+    status: HttpStatus.UNPROCESSABLE_ENTITY,
+    defaultMessage: 'Kiểu kết nối này chưa được hỗ trợ',
+  },
   [ErrorCode.CONFLICT]: {
     status: HttpStatus.CONFLICT,
     defaultMessage: 'Dữ liệu bị xung đột',
@@ -95,4 +135,5 @@ export const HTTP_STATUS_TO_ERROR_CODE: Partial<Record<number, ErrorCode>> = {
   [HttpStatus.CONFLICT]: ErrorCode.CONFLICT,
   [HttpStatus.TOO_MANY_REQUESTS]: ErrorCode.RATE_LIMITED,
   [HttpStatus.SERVICE_UNAVAILABLE]: ErrorCode.SERVICE_UNAVAILABLE,
+  [HttpStatus.UNPROCESSABLE_ENTITY]: ErrorCode.VALIDATION_FAILED,
 };

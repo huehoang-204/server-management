@@ -10,8 +10,8 @@ import {
 } from '@sms/shared-types';
 
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { type ActionContext } from '../../common/types/action-context.type';
 import { type AuthenticatedUser } from '../../common/types/authenticated-user.type';
-import { type RequestMeta } from '../../common/types/request-meta.type';
 import { AuditAction, AuditStatus, Prisma } from '../../generated/prisma/client';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { PasswordHasherService } from '../auth/password-hasher.service';
@@ -46,11 +46,6 @@ const STATUS_AUDIT_ACTIONS: Record<StatusAction, AuditAction> = {
   enable: AuditAction.ENABLE_USER,
   archive: AuditAction.ARCHIVE_USER,
 };
-
-interface ActionContext {
-  actor: AuthenticatedUser;
-  meta: RequestMeta;
-}
 
 @Injectable()
 export class UserAdministrationService {

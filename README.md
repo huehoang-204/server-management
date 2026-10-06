@@ -120,6 +120,8 @@ npm run db:migrate:deploy
 npm run build                # shared-types → api → web
 ```
 
+Đưa server vào quản lý (tài khoản `sms-agent`, SSH key, host key): [deployment.md §11](docs/architecture/deployment.md).
+
 Chạy bằng PM2 sau Nginx, thư mục `/opt/server-management`; chi tiết Nginx, PM2, backup, health check, firewall: [deployment.md](docs/architecture/deployment.md).
 Script `deploy.sh`, `backup-db.sh`, `restore-db.sh`, `health-check.sh`, `ecosystem.config.js` và template Nginx sẽ được thêm ở bước triển khai.
 
@@ -129,10 +131,11 @@ Dự án **không** dùng Docker (không Dockerfile, không docker-compose, khô
 
 ## Trạng thái phase
 
-| Phase | Nội dung                                                                         | Trạng thái |
-| ----- | -------------------------------------------------------------------------------- | ---------- |
-| 1     | Phân tích, kiến trúc, database, API design                                       | ✅         |
-| 2     | Monorepo, NestJS, Next.js, Prisma schema + migration, lint, env                  | ✅         |
-| 3     | Authentication (login, refresh rotation, logout, đổi mật khẩu, audit đăng nhập)  | ✅         |
-| 4     | RBAC (role, permission, guard, deny by default), quản lý user, link đặt mật khẩu | ✅         |
-| 5–10  | Server, Monitoring, Realtime, Access, Cleanup, Alert/Audit                       | ⏳         |
+| Phase | Nội dung                                                                                  | Trạng thái |
+| ----- | ----------------------------------------------------------------------------------------- | ---------- |
+| 1     | Phân tích, kiến trúc, database, API design                                                | ✅         |
+| 2     | Monorepo, NestJS, Next.js, Prisma schema + migration, lint, env                           | ✅         |
+| 3     | Authentication (login, refresh rotation, logout, đổi mật khẩu, audit đăng nhập)           | ✅         |
+| 4     | RBAC (role, permission, guard, deny by default), quản lý user, link đặt mật khẩu          | ✅         |
+| 5     | Server: CRUD, SSH/Local connection, allowlist, key mã hoá, host key pinning, health check | ✅         |
+| 6–10  | Monitoring, Realtime, Access, Cleanup, Alert/Audit                                        | ⏳         |

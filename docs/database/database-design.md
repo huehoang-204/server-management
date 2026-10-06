@@ -128,14 +128,14 @@ Index: `(status)`, `(roleId)`.
 
 **ServerCredential** (1:1, tách bảng để không vô tình select)
 
-| Cột                                            | Ghi chú                               |
-| ---------------------------------------------- | ------------------------------------- |
-| serverId uuid PK/FK cascade                    |                                       |
-| type CredentialType                            |                                       |
-| encryptedSecret bytea, iv bytea, authTag bytea | AES-256-GCM                           |
-| keyVersion int                                 | hỗ trợ xoay `ENCRYPTION_KEY`          |
-| publicKeyFingerprint                           | hiển thị cho admin, không phải secret |
-| rotatedAt, createdAt, updatedAt                |                                       |
+| Cột                                            | Ghi chú                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------ |
+| serverId uuid PK/FK cascade                    |                                                                          |
+| type CredentialType                            |                                                                          |
+| encryptedSecret bytea, iv bytea, authTag bytea | AES-256-GCM của JSON `{ privateKey, passphrase }`, IV ngẫu nhiên mỗi lần |
+| keyVersion int                                 | hỗ trợ xoay `ENCRYPTION_KEY`                                             |
+| publicKey text?, publicKeyFingerprint          | public key OpenSSH + SHA256 — hiển thị cho admin, không phải secret      |
+| rotatedAt, createdAt, updatedAt                |                                                                          |
 
 ### 4.3 Server Access (User N:N Server)
 

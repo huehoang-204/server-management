@@ -204,6 +204,17 @@ interface AllowedOperation<P, R> {
 - `SshConnection`: `ssh2.exec` nhận chuỗi, nên mỗi argv được quote bằng một hàm `shellQuote` duy nhất **sau** khi params đã qua `validateParams`. Hai lớp phòng thủ.
 - `AgentConnection` (tương lai): gửi `{operationId, params}` qua HTTPS mTLS; agent tự giữ allowlist của nó. Module nghiệp vụ không đổi một dòng.
 
+**Đã hiện thực (Phase 5):**
+
+- `BaseServerConnection` gom mọi kiểm tra dùng chung: operation phải _đúng object_ trong `OperationRegistry` (cùng id nhưng khác object → từ chối), operation `privileged` bị chặn cho tới khi có wrapper sudo, `validateParams`, timeout, exit code ≠ 0 → lỗi, output tối đa 8 MiB. `LocalConnection`/`SshConnection` chỉ lo "chạy argv".
+- `LocalConnection`: `execFile` không shell, env tối giản (`PATH`, `LC_ALL=C`) — không kế thừa secret của tiến trình API. Chỉ một server `LOCAL` (chính máy chạy backend).
+- `SshConnection` (thư viện `ssh2`): một kết nối, nhiều channel exec song song; lệnh = `env LC_ALL=C <argv đã quote>`; `quoteShellArgument` dùng nháy đơn POSIX (có test round-trip với `/bin/sh` thật cho `;`, `$()`, backtick, xuống dòng...).
+- **Host key pinning**: `Server.hostKeyFingerprint` (SHA256, giống `ssh-keygen -lf`). Admin có thể nhập trước (khuyến nghị); bỏ trống → _trust on first use_: lần kiểm tra thành công đầu tiên lưu fingerprint + audit. Khác giá trị đã lưu → `HOST_KEY_MISMATCH`, không kết nối. Server cài lại OS → admin chủ động "Đặt lại host key" (audit).
+- **SSH key**: khuyến nghị _sinh trên backend_ (ed25519) → private key không bao giờ rời hệ thống, admin chỉ cài public key vào `authorized_keys`. Hoặc tải private key lên (write-only). Lưu `AES-256-GCM(JSON{privateKey, passphrase})`, IV ngẫu nhiên mỗi lần, `keyVersion` để xoay `ENCRYPTION_KEY`.
+- `ServerConnectionPool`: một kết nối/server, đóng sau 5 phút không dùng. `configVersion` = hash của các trường ảnh hưởng kết nối (host, port, user, host key, thời điểm xoay key) — cập nhật `lastSeenAt` không làm mở lại SSH.
+- Lỗi hạ tầng (`ServerConnectionError`: UNREACHABLE, TIMEOUT, AUTH_FAILED, HOST_KEY_MISMATCH, …) được module `servers` ánh xạ sang mã lỗi API; `stderr` chỉ ghi log, không trả client.
+- Đo trên máy Lab: mở SSH ~130 ms; mỗi exec phụ thuộc shell của user — user có `.bashrc` nặng (vd: conda) tốn ~1 s/lệnh. Tài khoản giám sát phải có shell tối giản (xem deployment.md §11).
+
 ### 5.2 Gom lệnh để giảm round-trip
 
 Mỗi tick monitoring gọi **một** operation `metrics.snapshot`, chạy một lệnh đọc liên tiếp có phân tách section:

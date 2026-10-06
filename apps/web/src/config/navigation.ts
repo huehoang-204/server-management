@@ -1,5 +1,5 @@
 import { PermissionCode } from '@sms/shared-types';
-import { LayoutDashboard, type LucideIcon, ShieldCheck, Users } from 'lucide-react';
+import { LayoutDashboard, type LucideIcon, Server, ShieldCheck, Users } from 'lucide-react';
 
 import { ROUTES } from './routes';
 
@@ -14,6 +14,12 @@ export interface NavigationItem {
 /** Các mục Servers, Monitoring, Cleanup, Alerts, Audit Logs... thêm ở phase tương ứng. */
 export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { label: 'Dashboard', href: ROUTES.dashboard, icon: LayoutDashboard },
+  {
+    label: 'Servers',
+    href: ROUTES.servers,
+    icon: Server,
+    requiredPermissions: [PermissionCode.SERVER_VIEW],
+  },
   {
     label: 'Người dùng',
     href: ROUTES.adminUsers,

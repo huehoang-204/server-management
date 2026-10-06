@@ -11,8 +11,10 @@ import { ResponseInterceptor } from './common/interceptors/response.interceptor'
 import { createValidationPipe } from './common/pipes/validation.pipe';
 import { appConfig } from './config/app.config';
 import { authConfig } from './config/auth.config';
+import { cryptoConfig } from './config/crypto.config';
 import { databaseConfig } from './config/database.config';
 import { envValidationSchema } from './config/env.validation';
+import { sshConfig } from './config/ssh.config';
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { LoggingModule } from './infrastructure/logging/logging.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
@@ -22,6 +24,7 @@ import { HealthModule } from './modules/health/health.module';
 import { PermissionsGuard } from './modules/permissions/guards/permissions.guard';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { ServersModule } from './modules/servers/servers.module';
 import { UsersModule } from './modules/users/users.module';
 
 /** .env duy nhất ở root monorepo (src/ và dist/ cùng độ sâu nên đường dẫn đúng cho cả hai). */
@@ -35,7 +38,7 @@ const DEFAULT_RATE_LIMIT = { ttl: 60_000, limit: 300 };
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ROOT_ENV_FILE,
-      load: [appConfig, authConfig, databaseConfig],
+      load: [appConfig, authConfig, cryptoConfig, databaseConfig, sshConfig],
       validationSchema: envValidationSchema,
       validationOptions: { allowUnknown: true, abortEarly: false },
     }),
@@ -47,6 +50,7 @@ const DEFAULT_RATE_LIMIT = { ttl: 60_000, limit: 300 };
     AuthModule,
     RolesModule,
     UsersModule,
+    ServersModule,
     HealthModule,
   ],
   providers: [

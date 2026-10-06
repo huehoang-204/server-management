@@ -4,6 +4,8 @@ import { DURATION_PATTERN } from './duration';
 
 /** HS256 cần secret đủ dài; sinh bằng scripts/dev/generate-secrets.sh. */
 const MIN_SECRET_LENGTH = 32;
+/** AES-256 cần đúng 32 byte. */
+const ENCRYPTION_KEY_BYTES = 32;
 
 /**
  * Validate biến môi trường lúc khởi động. Thiếu hoặc sai → app không start.
@@ -29,4 +31,16 @@ export const envValidationSchema = Joi.object({
   JWT_ACCESS_TTL: Joi.string().pattern(DURATION_PATTERN).default('15m'),
   JWT_REFRESH_TTL: Joi.string().pattern(DURATION_PATTERN).default('7d'),
   PASSWORD_RESET_TTL: Joi.string().pattern(DURATION_PATTERN).default('24h'),
+  ENCRYPTION_KEY: Joi.string()
+    .base64()
+    .required()
+    .custom((value: string, helpers) =>
+      Buffer.from(value, 'base64').length === ENCRYPTION_KEY_BYTES
+        ? value
+        : helpers.message({
+            custom: `ENCRYPTION_KEY phải là ${ENCRYPTION_KEY_BYTES} byte (base64)`,
+          }),
+    ),
+  SSH_CONNECT_TIMEOUT: Joi.string().pattern(DURATION_PATTERN).default('10s'),
+  SSH_COMMAND_TIMEOUT: Joi.string().pattern(DURATION_PATTERN).default('30s'),
 });

@@ -68,15 +68,17 @@ Luật quản trị (403 nếu vi phạm, có audit): không thao tác lên chí
 
 ### Servers
 
-| Method | Path                        | Quyền                                    |
-| ------ | --------------------------- | ---------------------------------------- |
-| GET    | `/servers`                  | SERVER_VIEW                              |
-| GET    | `/servers/:id`              | SERVER_VIEW                              |
-| POST   | `/servers`                  | SERVER_MANAGE                            |
-| PATCH  | `/servers/:id`              | SERVER_MANAGE                            |
-| PUT    | `/servers/:id/credential`   | SERVER_MANAGE — write-only, không có GET |
-| POST   | `/servers/:id/health-check` | SERVER_MANAGE                            |
-| POST   | `/servers/:id/decommission` | SERVER_MANAGE                            |
+| Method | Path                               | Quyền                                                                                                                |
+| ------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/servers?includeDecommissioned`   | SERVER_VIEW — không có SERVER_MANAGE: chỉ server được cấp quyền (ServerAccess ACTIVE)                                |
+| GET    | `/servers/:id`                     | SERVER_VIEW — chi tiết kết nối (user SSH, host key, public key) chỉ trả cho SERVER_MANAGE; không có quyền xem → 404  |
+| POST   | `/servers`                         | SERVER_MANAGE — `connectionType` SSH/LOCAL (tối đa 1 LOCAL); `hostKeyFingerprint` tuỳ chọn                           |
+| PATCH  | `/servers/:id`                     | SERVER_MANAGE — không đổi `connectionType`; đổi trường kết nối → đóng kết nối cũ                                     |
+| POST   | `/servers/:id/credential/generate` | SERVER_MANAGE — sinh ed25519 trên backend, trả public key (khuyến nghị)                                              |
+| PUT    | `/servers/:id/credential`          | SERVER_MANAGE — `{ privateKey, passphrase? }`, write-only, không có GET                                              |
+| POST   | `/servers/:id/host-key/reset`      | SERVER_MANAGE — xoá host key đã pin (server cài lại OS)                                                              |
+| POST   | `/servers/:id/health-check`        | SERVER_MANAGE, rate limit 20/phút — luôn 200; lỗi kết nối nằm trong `{ reachable: false, error: { code, message } }` |
+| POST   | `/servers/:id/decommission`        | SERVER_MANAGE — tắt giám sát, xoá SSH key khỏi DB, giữ lịch sử; không hoàn tác                                       |
 
 ### Monitoring
 
@@ -152,14 +154,14 @@ Không tồn tại endpoint nhận `command` hay `path` tự do.
 
 ## 4. Mã lỗi chính
 
-| Code                                                                                                                                                                                      | HTTP |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| `VALIDATION_FAILED`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_RESET_TOKEN_INVALID`                                                                                                           | 400  |
-| `UNAUTHORIZED`, `TOKEN_EXPIRED` (client nên refresh), `INVALID_CREDENTIALS`                                                                                                               | 401  |
-| `FORBIDDEN`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`                                                                                                                               | 403  |
-| `USER_NOT_FOUND`, `ROLE_NOT_FOUND`, `SERVER_NOT_FOUND`, `ACCESS_NOT_FOUND`, `CLEANUP_JOB_NOT_FOUND`                                                                                       | 404  |
-| `USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_STATE_TRANSITION`, `ACCESS_ALREADY_GRANTED`, `LINUX_USERNAME_TAKEN`, `CLEANUP_INVALID_STATE`, `CLEANUP_SCAN_EXPIRED`, `CLEANUP_ALREADY_RUNNING` | 409  |
-| `CLEANUP_ITEM_NOT_ALLOWED`                                                                                                                                                                | 422  |
-| `RATE_LIMITED`                                                                                                                                                                            | 429  |
-| `SERVER_UNREACHABLE`, `SERVER_OPERATION_FAILED`, `HOST_KEY_MISMATCH`                                                                                                                      | 502  |
-| `INTERNAL_ERROR`                                                                                                                                                                          | 500  |
+| Code                                                                                                                                                                                                                                                                 | HTTP |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `VALIDATION_FAILED`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_RESET_TOKEN_INVALID`, `INVALID_SSH_KEY`                                                                                                                                                                   | 400  |
+| `UNAUTHORIZED`, `TOKEN_EXPIRED` (client nên refresh), `INVALID_CREDENTIALS`                                                                                                                                                                                          | 401  |
+| `FORBIDDEN`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`                                                                                                                                                                                                          | 403  |
+| `USER_NOT_FOUND`, `ROLE_NOT_FOUND`, `SERVER_NOT_FOUND`, `ACCESS_NOT_FOUND`, `CLEANUP_JOB_NOT_FOUND`                                                                                                                                                                  | 404  |
+| `USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_STATE_TRANSITION`, `SERVER_NAME_TAKEN`, `SERVER_DECOMMISSIONED`, `SERVER_CREDENTIAL_MISSING`, `ACCESS_ALREADY_GRANTED`, `LINUX_USERNAME_TAKEN`, `CLEANUP_INVALID_STATE`, `CLEANUP_SCAN_EXPIRED`, `CLEANUP_ALREADY_RUNNING` | 409  |
+| `CLEANUP_ITEM_NOT_ALLOWED`                                                                                                                                                                                                                                           | 422  |
+| `RATE_LIMITED`                                                                                                                                                                                                                                                       | 429  |
+| `SERVER_UNREACHABLE`, `SERVER_OPERATION_FAILED`, `HOST_KEY_MISMATCH`, `SERVER_AUTH_FAILED`                                                                                                                                                                           | 502  |
+| `INTERNAL_ERROR`                                                                                                                                                                                                                                                     | 500  |

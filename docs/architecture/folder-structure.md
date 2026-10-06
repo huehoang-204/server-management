@@ -74,9 +74,13 @@ server/
 │   │   │   │   │   └── domain.exception.ts
 │   │   │   │   ├── dto/
 │   │   │   │   │   └── pagination-query.dto.ts
+│   │   │   │   ├── validators/
+│   │   │   │   │   └── is-host.validator.ts         # hostname hoặc IP
 │   │   │   │   └── types/
+│   │   │   │       ├── action-context.type.ts       # actor + request meta truyền xuống service
 │   │   │   │       ├── authenticated-user.type.ts
-│   │   │   │       └── request-context.type.ts
+│   │   │   │       ├── authenticated-request.type.ts
+│   │   │   │       └── request-meta.type.ts
 │   │   │   ├── infrastructure/
 │   │   │   │   ├── database/
 │   │   │   │   │   ├── database.module.ts
@@ -88,23 +92,29 @@ server/
 │   │   │   │   ├── server-connection/
 │   │   │   │   │   ├── server-connection.module.ts
 │   │   │   │   │   ├── server-connection.interface.ts
+│   │   │   │   │   ├── base-server-connection.ts     # allowlist, validate, timeout, exit code, giới hạn output
+│   │   │   │   │   ├── server-connection.error.ts    # lỗi hạ tầng (UNREACHABLE, AUTH_FAILED, HOST_KEY_MISMATCH…)
 │   │   │   │   │   ├── server-connection.factory.ts
-│   │   │   │   │   ├── server-connection.pool.ts
+│   │   │   │   │   ├── server-connection.pool.ts     # 1 kết nối/server, configVersion, idle 5 phút
 │   │   │   │   │   ├── local/
-│   │   │   │   │   │   └── local.connection.ts
+│   │   │   │   │   │   └── local.connection.ts       # execFile, không shell
 │   │   │   │   │   └── types/
-│   │   │   │   │       └── connection-health.type.ts
+│   │   │   │   │       └── connection-target.type.ts
 │   │   │   │   ├── ssh/
 │   │   │   │   │   ├── ssh.module.ts
-│   │   │   │   │   ├── ssh.connection.ts
+│   │   │   │   │   ├── ssh.connection.ts             # ssh2, host key pinning
+│   │   │   │   │   ├── ssh-key.service.ts            # sinh ed25519 / kiểm tra key tải lên
+│   │   │   │   │   ├── ssh-fingerprint.ts
 │   │   │   │   │   └── shell-quote.ts
 │   │   │   │   ├── linux/
 │   │   │   │   │   ├── linux.module.ts
 │   │   │   │   │   ├── operations/
 │   │   │   │   │   │   ├── allowed-operation.interface.ts
 │   │   │   │   │   │   ├── operation.registry.ts
-│   │   │   │   │   │   ├── metrics-snapshot.operation.ts
+│   │   │   │   │   │   ├── index.ts                   # LINUX_OPERATIONS — allowlist đầy đủ
+│   │   │   │   │   │   ├── connection-probe.operation.ts
 │   │   │   │   │   │   ├── system-info.operation.ts
+│   │   │   │   │   │   ├── metrics-snapshot.operation.ts  # (Phase 6)
 │   │   │   │   │   │   ├── user-storage.operation.ts
 │   │   │   │   │   │   ├── access-grant.operation.ts
 │   │   │   │   │   │   └── access-revoke.operation.ts
@@ -117,6 +127,8 @@ server/
 │   │   │   │   │   │   └── session.collector.ts
 │   │   │   │   │   ├── parsers/
 │   │   │   │   │   │   ├── section-splitter.ts
+│   │   │   │   │   │   ├── os-release.parser.ts
+│   │   │   │   │   │   ├── system-info.parser.ts
 │   │   │   │   │   │   ├── proc-stat.parser.ts
 │   │   │   │   │   │   ├── meminfo.parser.ts
 │   │   │   │   │   │   ├── loadavg.parser.ts
@@ -187,10 +199,12 @@ server/
 │   │   │       ├── servers/
 │   │   │       │   ├── servers.module.ts
 │   │   │       │   ├── servers.controller.ts
-│   │   │       │   ├── servers.service.ts
-│   │   │       │   ├── server-health.service.ts
-│   │   │       │   ├── server-credential.service.ts
-│   │   │       │   ├── servers.repository.ts
+│   │   │       │   ├── servers-query.service.ts       # list/get + data scope theo ServerAccess
+│   │   │       │   ├── server-administration.service.ts # tạo/sửa/key/host key/ngừng sử dụng + audit
+│   │   │       │   ├── server-credential.service.ts   # mã hoá key, dựng ConnectionTarget
+│   │   │       │   ├── server-health.service.ts       # kiểm tra kết nối, TOFU host key, system info
+│   │   │       │   ├── server.policy.ts
+│   │   │       │   ├── servers.repository.ts          # không bao giờ select secret trừ findStoredCredential
 │   │   │       │   ├── server.mapper.ts
 │   │   │       │   └── dto/
 │   │   │       ├── server-access/

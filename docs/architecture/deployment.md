@@ -285,3 +285,40 @@ Backup không bao giờ nằm trong Git repo.
 5. Copy template Nginx → `/etc/nginx/sites-available/`, `nginx -t`, reload; cấp chứng chỉ TLS.
 6. `ufw allow 22,80,443/tcp && ufw enable`.
 7. `pm2 save && pm2 startup ...`; cài `pm2-logrotate`; cron backup.
+
+---
+
+## 11. Đưa một server vào quản lý (SSH)
+
+Các lệnh dưới đây do **quản trị viên chạy trên server đích** (cần sudo trên máy đó). Backend không bao giờ tự chạy lệnh root.
+
+1. **Tạo tài khoản giám sát không đặc quyền** — chỉ đọc `/proc`, `df`, `ps`, `who`; không nằm trong `sudo`/`docker`:
+
+   ```bash
+   sudo adduser --system --group --shell /bin/sh --home /var/lib/sms-agent sms-agent
+   sudo install -d -m 700 -o sms-agent -g sms-agent /var/lib/sms-agent/.ssh
+   ```
+
+   Shell `/bin/sh` và không có `.bashrc`: sshd chạy mọi lệnh qua shell của user, `.bashrc` nặng (conda, nvm…) làm mỗi lệnh chậm ~1 s — monitoring chạy mỗi 5 s sẽ không theo kịp.
+
+2. **Thêm server trên web** (`Servers → Thêm server`): kiểu SSH, user `sms-agent`, port SSH. Nên nhập fingerprint host key lấy trực tiếp trên server:
+
+   ```bash
+   ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub   # → SHA256:...
+   ```
+
+3. **Sinh SSH key** ở trang chi tiết server → copy public key → cài lên server:
+
+   ```bash
+   echo 'ssh-ed25519 AAAA... server-management' | sudo tee -a /var/lib/sms-agent/.ssh/authorized_keys
+   sudo chown sms-agent:sms-agent /var/lib/sms-agent/.ssh/authorized_keys
+   sudo chmod 600 /var/lib/sms-agent/.ssh/authorized_keys
+   ```
+
+   Có thể siết thêm trong `authorized_keys`: `from="<IP backend>",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA...`.
+
+4. Bấm **Kiểm tra kết nối** → trạng thái `Online`, thông tin OS/CPU/RAM được điền. Nếu đã bỏ trống fingerprint ở bước 2, đối chiếu fingerprint vừa được ghi nhận với kết quả `ssh-keygen` ở trên.
+
+5. Firewall server đích: chỉ cho IP của backend vào cổng SSH nếu có thể (`ufw allow from <IP backend> to any port 22`).
+
+Thu hồi: xoá dòng tương ứng trong `authorized_keys` và bấm **Ngừng sử dụng** (xoá key khỏi DB, tắt giám sát, giữ lịch sử).

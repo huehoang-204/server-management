@@ -19,6 +19,7 @@
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --radius: 0.5rem;
+  --status-online: oklch(0.62 0.15 150);
   --severity-info: oklch(0.6 0.12 245);
   --severity-warning: oklch(0.75 0.15 75);
   --severity-critical: oklch(0.58 0.22 27);
@@ -68,6 +69,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-status-online: var(--status-online);
   --color-severity-info: var(--severity-info);
   --color-severity-warning: var(--severity-warning);
   --color-severity-critical: var(--severity-critical);

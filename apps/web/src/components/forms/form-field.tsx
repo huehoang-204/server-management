@@ -1,5 +1,4 @@
 import { type ComponentProps } from 'react';
-import { type FieldError } from 'react-hook-form';
 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -7,7 +6,8 @@ import { Label } from '@/components/ui/label';
 interface FormFieldProps extends ComponentProps<typeof Input> {
   id: string;
   label: string;
-  error?: FieldError;
+  /** Lỗi của react-hook-form (chỉ dùng `message`). */
+  error?: { message?: string };
 }
 
 /** Label + Input + thông báo lỗi, gắn aria để trình đọc màn hình đọc được lỗi. */
