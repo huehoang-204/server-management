@@ -349,11 +349,21 @@ Collector là interface `MetricCollector<T>`; thêm `GpuCollector` (`nvidia-smi 
 
 ### 8.2 Authorization
 
-- `JwtAuthGuard` global (đăng ký `APP_GUARD` trong `AuthModule`); route public đánh dấu `@Public()`.
-- `PermissionsGuard` global đọc `@Permissions(...)`; `RolesGuard` đọc `@Roles(...)` (dùng hạn chế, ưu tiên permission).
-- Không bypass ngầm cho `SUPER_ADMIN`: seed gán đủ permission cho role đó.
-- Rule bảo vệ: không ai sửa/disable chính mình thành mất quyền admin; `ADMIN` không tác động `SUPER_ADMIN`.
-- Permission của user được cache trong access token claims? **Không** — chỉ để `sub` + `roleId`; permission tra từ cache in-memory theo role (invalidate khi đổi role permission), để thu hồi quyền có hiệu lực ngay.
+- Global guard đăng ký **trong `AppModule`** để cố định thứ tự: `ThrottlerGuard → JwtAuthGuard → RolesGuard → PermissionsGuard`.
+- Khai báo quyền trên route: `@Public()`, `@AnyAuthenticated()`, `@Permissions(...)` (cần **tất cả**), `@Roles(...)` (cần **một**; dùng hạn chế).
+- **Deny by default**: route đã xác thực nhưng không có khai báo nào ở trên → 403 + log error. Quên gắn quyền cho endpoint mới không làm hở hệ thống.
+- Thiếu permission → 403 + audit `ACCESS_DENIED` (method, path, permission thiếu).
+- Không bypass ngầm cho `SUPER_ADMIN`: seed luôn đồng bộ đủ permission cho role đó; role này không sửa được qua API.
+- Permission **không** nằm trong JWT (chỉ `sub`, `username`). `PermissionCacheService` giữ permission theo role trong memory, `invalidate()` ngay khi đổi → gỡ quyền có hiệu lực ở request kế tiếp (đã kiểm chứng).
+- Luật chống leo thang quyền (`user-admin.policy.ts`, `role-permission.policy.ts` — hàm thuần, có unit test):
+  - Không thao tác quản trị lên chính mình (khoá, archive, đổi role, reset mật khẩu); sửa hồ sơ của mình thì được.
+  - Chỉ `SUPER_ADMIN` thao tác được với `SUPER_ADMIN` và gán được role `SUPER_ADMIN`.
+  - Chỉ gán role có tập quyền nằm trong quyền của người gán; chỉ cấp thêm permission mình đang có (gỡ thì luôn được).
+  - Không ai sửa permission của role mình đang dùng.
+  - Luôn còn ít nhất 1 `SUPER_ADMIN` đang hoạt động.
+  - Vi phạm → 403 và audit `DENIED` kèm lý do.
+- Trạng thái user: `ACTIVE ⇄ DISABLED → ARCHIVED` (archive không mở lại được). Khoá/archive → thu hồi mọi refresh token; access token còn hạn bị chặn ngay vì `JwtAuthGuard` tải lại user mỗi request.
+- Tạo user / reset mật khẩu: không có mật khẩu tạm. Hệ thống sinh **link một lần** (`/reset-password#token=…`, TTL `PASSWORD_RESET_TTL`, mặc định 24h); admin chuyển link cho người dùng. Token nằm sau `#` nên không gửi lên server/không vào log Nginx; trang đặt mật khẩu xoá fragment khỏi thanh địa chỉ ngay khi đọc, đặt `Referrer-Policy: no-referrer`. Tạo link mới vô hiệu link cũ; đặt mật khẩu xong thu hồi mọi phiên.
 
 ### 8.3 Linux
 

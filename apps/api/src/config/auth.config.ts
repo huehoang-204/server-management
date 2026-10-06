@@ -8,6 +8,8 @@ export const authConfig = registerAs('auth', () => ({
   /** Dùng làm khoá HMAC khi băm refresh token lưu DB (DB lộ cũng không dùng lại được). */
   refreshTokenSecret: process.env.JWT_REFRESH_SECRET ?? '',
   refreshTokenTtlSeconds: parseDurationToSeconds(process.env.JWT_REFRESH_TTL ?? '7d'),
+  /** Hiệu lực của link đặt/đặt lại mật khẩu do admin tạo. */
+  passwordResetTtlSeconds: parseDurationToSeconds(process.env.PASSWORD_RESET_TTL ?? '24h'),
   issuer: 'server-management-api',
   audience: 'server-management-web',
 }));

@@ -10,6 +10,7 @@
 - Không xoá cứng User / Server: dùng `status` (`ARCHIVED`, `DECOMMISSIONED`) để giữ FK của audit và lịch sử.
 - Relational trước, JSON sau: JSON chỉ dùng cho `AuditLog.metadata` (mỗi action có dữ liệu khác nhau, chỉ đọc để hiển thị).
 - Secret nằm ở bảng riêng (`ServerCredential`), không bao giờ `include` mặc định.
+- **Múi giờ**: mọi cột thời gian là `timestamptz`, lưu UTC. Prisma 7 (driver adapter `pg`) gửi `DateTime` dạng UTC _không kèm offset_ → nếu session PostgreSQL ở múi khác (server đặt `Asia/Ho_Chi_Minh`) giá trị bị lưu lệch. Phòng hai lớp: `ALTER DATABASE … SET timezone TO 'UTC'` (create-app-role.sql) **và** adapter ép `-c TimeZone=UTC` (`create-prisma-adapter.ts`). Hiển thị theo giờ địa phương là việc của frontend.
 
 ## 2. ERD
 
@@ -100,7 +101,7 @@ Index: `(status)`, `(roleId)`.
 | createdAt                                                   |                                        |
 | Index: `(userId)`, `(familyId)`, `(expiresAt)` cho job dọn. |
 
-**PasswordResetToken** — `id`, `userId` FK, `tokenHash` unique, `expiresAt` (30 phút), `usedAt?`, `createdById?` (admin khởi tạo), `createdAt`.
+**PasswordResetToken** — `id`, `userId` FK, `tokenHash` unique, `expiresAt` (`PASSWORD_RESET_TTL`, mặc định 24h), `usedAt?`, `createdById?` (admin khởi tạo), `createdAt`.
 
 ### 4.2 Server
 
@@ -295,13 +296,14 @@ Khi số server tăng: cân nhắc partition theo tháng hoặc TimescaleDB (cà
 
 ## 6. Seed
 
-- Permissions: 12 mã trong yêu cầu + `ROLE_VIEW`, `ALERT_VIEW`, `ALERT_ACKNOWLEDGE`, `SERVER_ACCESS_VIEW`.
+- Permissions: 12 mã trong yêu cầu + `ROLE_VIEW`, `ALERT_VIEW`, `ALERT_ACKNOWLEDGE`, `SERVER_ACCESS_VIEW` — danh mục duy nhất ở `@sms/shared-types/permissions.ts`.
+- `SUPER_ADMIN` luôn được đồng bộ đủ mọi permission mỗi lần seed; role khác chỉ nhận bộ mặc định khi chưa có permission nào (seed lại không ghi đè chỉnh sửa của admin).
 - Role → permission mặc định:
 
 | Role        | Permission                                                                                                          |
 | ----------- | ------------------------------------------------------------------------------------------------------------------- |
 | SUPER_ADMIN | tất cả                                                                                                              |
-| ADMIN       | tất cả trừ `SYSTEM_SETTING`, `PERMISSION_MANAGE` trên role SUPER_ADMIN                                              |
+| ADMIN       | tất cả trừ `SYSTEM_SETTING` (luật chống leo thang quyền chặn ADMIN tác động SUPER_ADMIN)                            |
 | TECHNICIAN  | SERVER_VIEW, SERVER_MONITOR, SERVER_MANAGE, CLEANUP_VIEW, CLEANUP_EXECUTE, ALERT_VIEW, ALERT_ACKNOWLEDGE, USER_VIEW |
 | LECTURER    | SERVER_VIEW, SERVER_MONITOR, USER_VIEW, SERVER_ACCESS_VIEW, ALERT_VIEW                                              |
 | STUDENT     | SERVER_VIEW, SERVER_MONITOR (chỉ server được cấp)                                                                   |

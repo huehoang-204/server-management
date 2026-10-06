@@ -165,6 +165,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE server_management_owner IN SCHEMA app
 ```
 
 Password được truyền vào qua `psql -v`, không nằm trong file SQL.
+Script cũng đặt `ALTER DATABASE server_management SET timezone TO 'UTC'` — bắt buộc vì Prisma gửi thời gian dạng UTC không kèm offset (xem database-design.md §1).
 Bảng `AuditLog`: migration thêm `REVOKE UPDATE, DELETE ON app."AuditLog" FROM server_management_app` → append-only ở mức DB.
 
 `.env`:
@@ -194,6 +195,7 @@ JWT_SECRET=
 JWT_REFRESH_SECRET=
 JWT_ACCESS_TTL=15m
 JWT_REFRESH_TTL=7d
+PASSWORD_RESET_TTL=24h          # hiệu lực link đặt mật khẩu do admin tạo
 ENCRYPTION_KEY=                 # 32 byte base64 — mã hoá SSH credential trong DB
 
 SERVER_MONITOR_INTERVAL=5000

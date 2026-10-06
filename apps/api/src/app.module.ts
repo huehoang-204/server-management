@@ -6,6 +6,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { RolesGuard } from './common/guards/roles.guard';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { createValidationPipe } from './common/pipes/validation.pipe';
 import { appConfig } from './config/app.config';
@@ -16,7 +17,11 @@ import { DatabaseModule } from './infrastructure/database/database.module';
 import { LoggingModule } from './infrastructure/logging/logging.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { HealthModule } from './modules/health/health.module';
+import { PermissionsGuard } from './modules/permissions/guards/permissions.guard';
+import { PermissionsModule } from './modules/permissions/permissions.module';
+import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 
 /** .env duy nhất ở root monorepo (src/ và dist/ cùng độ sâu nên đường dẫn đúng cho cả hai). */
@@ -38,12 +43,18 @@ const DEFAULT_RATE_LIMIT = { ttl: 60_000, limit: 300 };
     LoggingModule,
     DatabaseModule,
     AuditLogModule,
-    UsersModule,
+    PermissionsModule,
     AuthModule,
+    RolesModule,
+    UsersModule,
     HealthModule,
   ],
   providers: [
+    // Thứ tự global guard = thứ tự khai báo: rate limit → xác thực → role → permission.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useExisting: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useExisting: PermissionsGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     { provide: APP_PIPE, useFactory: createValidationPipe },

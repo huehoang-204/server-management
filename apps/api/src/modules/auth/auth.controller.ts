@@ -4,6 +4,7 @@ import { type AuthSession, type CurrentUser as CurrentUserDto } from '@sms/share
 import { type Request, type Response } from 'express';
 
 import { AllowPendingPasswordChange } from '../../common/decorators/allow-pending-password-change.decorator';
+import { AnyAuthenticated } from '../../common/decorators/any-authenticated.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { RequestMeta } from '../../common/decorators/request-meta.decorator';
@@ -13,7 +14,9 @@ import { type RequestMeta as RequestMetaValue } from '../../common/types/request
 import { AUTH_THROTTLE } from './auth.constants';
 import { AuthService } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ConfirmPasswordResetDto } from './dto/confirm-password-reset.dto';
 import { LoginDto } from './dto/login.dto';
+import { PasswordResetService } from './password-reset.service';
 import { RefreshTokenCookieService } from './refresh-token-cookie.service';
 import { type IssuedSession } from './session.service';
 
@@ -22,6 +25,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly refreshCookie: RefreshTokenCookieService,
+    private readonly passwordReset: PasswordResetService,
   ) {}
 
   @Public()
@@ -68,12 +72,14 @@ export class AuthController {
     return null;
   }
 
+  @AnyAuthenticated()
   @AllowPendingPasswordChange()
   @Get('me')
   me(@CurrentUser() user: AuthenticatedUser): Promise<CurrentUserDto> {
     return this.authService.getCurrentUser(user.id);
   }
 
+  @AnyAuthenticated()
   @AllowPendingPasswordChange()
   @Throttle(AUTH_THROTTLE.changePassword)
   @Post('change-password')
@@ -86,6 +92,19 @@ export class AuthController {
   ): Promise<AuthSession> {
     const issued = await this.authService.changePassword(user.id, request, meta);
     return this.respondWithSession(response, issued);
+  }
+
+  /** Đặt mật khẩu bằng link một lần (tạo user / admin reset). Đăng nhập lại sau khi đặt. */
+  @Public()
+  @Throttle(AUTH_THROTTLE.passwordResetConfirm)
+  @Post('password-reset/confirm')
+  @HttpCode(HttpStatus.OK)
+  async confirmPasswordReset(
+    @Body() request: ConfirmPasswordResetDto,
+    @RequestMeta() meta: RequestMetaValue,
+  ): Promise<null> {
+    await this.passwordReset.confirm(request.token, request.newPassword, meta);
+    return null;
   }
 
   private respondWithSession(response: Response, issued: IssuedSession): AuthSession {

@@ -6,7 +6,7 @@ import { JwtService, TokenExpiredError } from '@nestjs/jwt';
 
 import { authConfig } from '../../config/auth.config';
 
-import { REFRESH_TOKEN_BYTES } from './auth.constants';
+import { PASSWORD_RESET_TOKEN_BYTES, REFRESH_TOKEN_BYTES } from './auth.constants';
 
 export interface AccessTokenPayload {
   sub: string;
@@ -64,6 +64,18 @@ export class TokenService {
   /** HMAC thay vì hash thuần: lộ bảng RefreshToken cũng không tự kiểm được token. */
   hashRefreshToken(refreshToken: string): string {
     return createHmac('sha256', this.config.refreshTokenSecret).update(refreshToken).digest('hex');
+  }
+
+  /** Token mở (opaque) cho link đặt mật khẩu. */
+  generatePasswordResetToken(): string {
+    return randomBytes(PASSWORD_RESET_TOKEN_BYTES).toString('base64url');
+  }
+
+  /** Tách miền với refresh token để một giá trị băm không dùng chéo được giữa hai loại. */
+  hashPasswordResetToken(resetToken: string): string {
+    return createHmac('sha256', this.config.refreshTokenSecret)
+      .update(`password-reset:${resetToken}`)
+      .digest('hex');
   }
 
   refreshTokenExpiresAt(from: Date): Date {

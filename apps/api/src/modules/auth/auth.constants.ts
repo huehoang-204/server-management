@@ -3,6 +3,7 @@ export const AUTH_THROTTLE = {
   login: { default: { limit: 5, ttl: 60_000 } },
   refresh: { default: { limit: 30, ttl: 60_000 } },
   changePassword: { default: { limit: 5, ttl: 60_000 } },
+  passwordResetConfirm: { default: { limit: 5, ttl: 60_000 } },
 } as const;
 
 /** Cookie chỉ gửi kèm request tới /api/auth/* — không lộ ra các API khác. */
@@ -19,3 +20,7 @@ export const REFRESH_TOKEN_COOKIE = {
 export const REFRESH_TOKEN_REUSE_GRACE_MS = 10_000;
 
 export const REFRESH_TOKEN_BYTES = 48;
+export const PASSWORD_RESET_TOKEN_BYTES = 32;
+
+/** Trang frontend nhận token qua URL fragment (#) — fragment không gửi lên server/không vào log Nginx. */
+export const PASSWORD_RESET_PAGE_PATH = '/reset-password';

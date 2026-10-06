@@ -3,6 +3,7 @@ import { ErrorCode } from '@sms/shared-types';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import { AuditAction, AuditStatus, UserStatus } from '../../generated/prisma/client';
 import { type AuditLogService } from '../audit-log/audit-log.service';
+import { type PermissionCacheService } from '../permissions/permission-cache.service';
 import { type UsersRepository } from '../users/users.repository';
 
 import { AuthService } from './auth.service';
@@ -33,7 +34,9 @@ function setup(options: { user?: ReturnType<typeof buildUser> | null; passwordOk
     record: jest.fn(async () => undefined),
   } as unknown as jest.Mocked<AuditLogService>;
   return {
-    service: new AuthService(users, passwordHasher, sessions, auditLog),
+    service: new AuthService(users, passwordHasher, sessions, auditLog, {
+      listForRole: jest.fn(async () => []),
+    } as unknown as PermissionCacheService),
     passwordHasher,
     sessions,
     auditLog,

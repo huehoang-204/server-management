@@ -23,7 +23,7 @@ const SYSTEM_ROLES: ReadonlyArray<{ code: RoleCode; name: string; description: s
   { code: RoleCode.VIEWER, name: 'Viewer', description: 'Chỉ xem' },
 ];
 
-/** Idempotent: chạy lại chỉ cập nhật tên/mô tả, không đổi id. Permission gán ở Phase 4. */
+/** Idempotent: chạy lại chỉ cập nhật tên/mô tả, không đổi id. */
 export async function seedRoles(prisma: PrismaClient): Promise<void> {
   for (const role of SYSTEM_ROLES) {
     await prisma.role.upsert({

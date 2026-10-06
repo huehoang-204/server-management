@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 
-import { ActorType, type Prisma } from '../../generated/prisma/client';
+import { DomainException } from '../../common/exceptions/domain.exception';
+import { ActorType, AuditStatus, type Prisma } from '../../generated/prisma/client';
 
 import { AuditLogRepository } from './audit-log.repository';
 import { type AuditActor, type AuditEntry } from './audit-log.types';
@@ -28,6 +29,19 @@ export class AuditLogService {
         error instanceof Error ? error.stack : String(error),
       );
     }
+  }
+
+  /**
+   * Nghiệp vụ từ chối vì vi phạm quy tắc phân quyền (403) → ghi DENIED kèm lý do.
+   * Lỗi khác (validation, not found...) không ghi. Không nuốt lỗi — caller vẫn throw tiếp.
+   */
+  async recordIfForbidden(error: unknown, entry: Omit<AuditEntry, 'status'>): Promise<void> {
+    if (!(error instanceof DomainException) || error.getStatus() !== HttpStatus.FORBIDDEN) return;
+    await this.record({
+      ...entry,
+      status: AuditStatus.DENIED,
+      metadata: { ...entry.metadata, reason: error.message },
+    });
   }
 
   private toActorColumns(

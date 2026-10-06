@@ -28,4 +28,5 @@ export const envValidationSchema = Joi.object({
     .messages({ 'any.invalid': 'JWT_REFRESH_SECRET phải khác JWT_SECRET' }),
   JWT_ACCESS_TTL: Joi.string().pattern(DURATION_PATTERN).default('15m'),
   JWT_REFRESH_TTL: Joi.string().pattern(DURATION_PATTERN).default('7d'),
+  PASSWORD_RESET_TTL: Joi.string().pattern(DURATION_PATTERN).default('24h'),
 });

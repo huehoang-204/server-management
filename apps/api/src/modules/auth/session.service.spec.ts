@@ -1,4 +1,5 @@
 import { type RefreshToken, UserStatus } from '../../generated/prisma/client';
+import { type PermissionCacheService } from '../permissions/permission-cache.service';
 import { type UsersRepository } from '../users/users.repository';
 
 import { REFRESH_TOKEN_REUSE_GRACE_MS } from './auth.constants';
@@ -42,7 +43,13 @@ function setup(stored: RefreshToken | null, user = buildUser()) {
   const users = {
     findByIdWithRole: jest.fn(async () => user),
   } as unknown as jest.Mocked<UsersRepository>;
-  return { service: new SessionService(tokens, refreshTokens, users), refreshTokens };
+  const permissionCache = {
+    listForRole: jest.fn(async () => []),
+  } as unknown as PermissionCacheService;
+  return {
+    service: new SessionService(tokens, refreshTokens, users, permissionCache),
+    refreshTokens,
+  };
 }
 
 describe('SessionService.rotate', () => {

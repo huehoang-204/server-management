@@ -1,3 +1,5 @@
+import { type PermissionCode } from './permissions';
+
 export interface LoginRequest {
   username: string;
   password: string;
@@ -19,8 +21,8 @@ export interface CurrentUser {
   fullName: string;
   email: string;
   role: CurrentUserRole;
-  /** Mã permission của role (điền từ Phase 4). */
-  permissions: string[];
+  /** Permission của role — frontend dùng để ẩn/hiện chức năng (API vẫn tự kiểm tra). */
+  permissions: PermissionCode[];
   mustChangePassword: boolean;
   lastLoginAt: string | null;
 }

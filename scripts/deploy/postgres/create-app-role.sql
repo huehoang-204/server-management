@@ -11,6 +11,9 @@ CREATE ROLE server_management_owner LOGIN PASSWORD :'owner_password';
 CREATE ROLE server_management_app   LOGIN PASSWORD :'app_password';
 CREATE DATABASE server_management OWNER server_management_owner;
 
+-- Prisma gửi DateTime dạng UTC không kèm offset → DB phải chạy ở UTC để lưu đúng thời điểm.
+ALTER DATABASE server_management SET timezone TO 'UTC';
+
 \connect server_management
 
 REVOKE ALL ON DATABASE server_management FROM PUBLIC;

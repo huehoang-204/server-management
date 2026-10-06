@@ -1,11 +1,11 @@
-import { type CurrentUser } from '@sms/shared-types';
+import { type CurrentUser, type PermissionCode } from '@sms/shared-types';
 
 import { type AuthenticatedUser } from '../../common/types/authenticated-user.type';
 
 import { type UserWithRole } from './users.repository';
 
 /** Không bao giờ đưa passwordHash ra ngoài: chỉ map field được phép. */
-export function toCurrentUser(user: UserWithRole, permissions: string[] = []): CurrentUser {
+export function toCurrentUser(user: UserWithRole, permissions: PermissionCode[]): CurrentUser {
   return {
     id: user.id,
     username: user.username,

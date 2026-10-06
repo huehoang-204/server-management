@@ -6,6 +6,7 @@ import { type RequestMeta } from '../../common/types/request-meta.type';
 import { AuditAction, AuditStatus, UserStatus } from '../../generated/prisma/client';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { type AuditActor } from '../audit-log/audit-log.types';
+import { PermissionCacheService } from '../permissions/permission-cache.service';
 import { toCurrentUser } from '../users/current-user.mapper';
 import { type UserWithRole, UsersRepository } from '../users/users.repository';
 
@@ -23,6 +24,7 @@ export class AuthService {
     private readonly passwordHasher: PasswordHasherService,
     private readonly sessions: SessionService,
     private readonly auditLog: AuditLogService,
+    private readonly permissionCache: PermissionCacheService,
   ) {}
 
   async login(credentials: LoginDto, meta: RequestMeta): Promise<IssuedSession> {
@@ -101,7 +103,7 @@ export class AuthService {
   async getCurrentUser(userId: string): Promise<CurrentUser> {
     const user = await this.users.findByIdWithRole(userId);
     if (!user) throw new DomainException(ErrorCode.UNAUTHORIZED);
-    return toCurrentUser(user);
+    return toCurrentUser(user, await this.permissionCache.listForRole(user.roleId));
   }
 
   /** Đổi mật khẩu → thu hồi mọi phiên cũ (kể cả thiết bị khác) và cấp phiên mới. */

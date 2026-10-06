@@ -41,28 +41,30 @@
 
 ### Users (`/admin/users` trên UI)
 
-| Method | Path                        | Quyền                                         |
-| ------ | --------------------------- | --------------------------------------------- |
-| GET    | `/users`                    | USER_VIEW                                     |
-| GET    | `/users/:id`                | USER_VIEW                                     |
-| POST   | `/users`                    | USER_CREATE                                   |
-| PATCH  | `/users/:id`                | USER_UPDATE                                   |
-| PATCH  | `/users/:id/role`           | PERMISSION_MANAGE                             |
-| POST   | `/users/:id/disable`        | USER_DISABLE                                  |
-| POST   | `/users/:id/enable`         | USER_DISABLE                                  |
-| POST   | `/users/:id/archive`        | USER_DISABLE                                  |
-| POST   | `/users/:id/password-reset` | USER_UPDATE — tạo link 1 lần (hiển thị 1 lần) |
-| GET    | `/users/:id/server-access`  | USER_VIEW                                     |
-| GET    | `/users/:id/activity`       | AUDIT_LOG_VIEW                                |
+| Method | Path                                                      | Quyền                                                                                                         |
+| ------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| GET    | `/users?page&limit&search&status&roleId&sortBy&sortOrder` | USER_VIEW — `sortBy`: createdAt, username, fullName, lastLoginAt                                              |
+| GET    | `/users/:id`                                              | USER_VIEW                                                                                                     |
+| POST   | `/users`                                                  | USER_CREATE — trả `{ user, passwordSetup: { url, expiresAt } }`; role được gán phải nằm trong quyền người tạo |
+| PATCH  | `/users/:id`                                              | USER_UPDATE — chỉ `fullName`, `email` (username bất biến)                                                     |
+| PATCH  | `/users/:id/role`                                         | PERMISSION_MANAGE                                                                                             |
+| POST   | `/users/:id/disable`                                      | USER_DISABLE                                                                                                  |
+| POST   | `/users/:id/enable`                                       | USER_DISABLE                                                                                                  |
+| POST   | `/users/:id/archive`                                      | USER_DISABLE                                                                                                  |
+| POST   | `/users/:id/password-reset`                               | USER_UPDATE, rate limit 10/phút — link 1 lần, vô hiệu link cũ                                                 |
+| GET    | `/users/:id/server-access`                                | USER_VIEW — Phase 8                                                                                           |
+| GET    | `/users/:id/activity`                                     | AUDIT_LOG_VIEW — Phase 10                                                                                     |
+
+Luật quản trị (403 nếu vi phạm, có audit): không thao tác lên chính mình (trừ sửa hồ sơ), chỉ SUPER_ADMIN đụng tới SUPER_ADMIN, luôn còn ≥ 1 SUPER_ADMIN hoạt động. Chuyển trạng thái sai (vd: enable user đang ACTIVE) → 409 `INVALID_STATE_TRANSITION`.
 
 ### Roles & Permissions
 
-| Method | Path                     | Quyền             |
-| ------ | ------------------------ | ----------------- |
-| GET    | `/roles`                 | ROLE_VIEW         |
-| GET    | `/roles/:id`             | ROLE_VIEW         |
-| PUT    | `/roles/:id/permissions` | PERMISSION_MANAGE |
-| GET    | `/permissions`           | ROLE_VIEW         |
+| Method | Path                     | Quyền                                                                                                                                        |
+| ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/roles`                 | ROLE_VIEW                                                                                                                                    |
+| GET    | `/roles/:id`             | ROLE_VIEW                                                                                                                                    |
+| PUT    | `/roles/:id/permissions` | PERMISSION_MANAGE — body `{ permissionCodes }` (thay toàn bộ); SUPER_ADMIN và role của chính mình không sửa được; chỉ cấp thêm quyền mình có |
+| GET    | `/permissions`           | ROLE_VIEW                                                                                                                                    |
 
 ### Servers
 
@@ -150,14 +152,14 @@ Không tồn tại endpoint nhận `command` hay `path` tự do.
 
 ## 4. Mã lỗi chính
 
-| Code                                                                                                                                                          | HTTP |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| `VALIDATION_FAILED`, `INVALID_CURRENT_PASSWORD`                                                                                                               | 400  |
-| `UNAUTHORIZED`, `TOKEN_EXPIRED` (client nên refresh), `INVALID_CREDENTIALS`                                                                                   | 401  |
-| `FORBIDDEN`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`                                                                                                   | 403  |
-| `USER_NOT_FOUND`, `SERVER_NOT_FOUND`, `ACCESS_NOT_FOUND`, `CLEANUP_JOB_NOT_FOUND`                                                                             | 404  |
-| `USERNAME_TAKEN`, `EMAIL_TAKEN`, `ACCESS_ALREADY_GRANTED`, `LINUX_USERNAME_TAKEN`, `CLEANUP_INVALID_STATE`, `CLEANUP_SCAN_EXPIRED`, `CLEANUP_ALREADY_RUNNING` | 409  |
-| `CLEANUP_ITEM_NOT_ALLOWED`                                                                                                                                    | 422  |
-| `RATE_LIMITED`                                                                                                                                                | 429  |
-| `SERVER_UNREACHABLE`, `SERVER_OPERATION_FAILED`, `HOST_KEY_MISMATCH`                                                                                          | 502  |
-| `INTERNAL_ERROR`                                                                                                                                              | 500  |
+| Code                                                                                                                                                                                      | HTTP |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `VALIDATION_FAILED`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_RESET_TOKEN_INVALID`                                                                                                           | 400  |
+| `UNAUTHORIZED`, `TOKEN_EXPIRED` (client nên refresh), `INVALID_CREDENTIALS`                                                                                                               | 401  |
+| `FORBIDDEN`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_REQUIRED`                                                                                                                               | 403  |
+| `USER_NOT_FOUND`, `ROLE_NOT_FOUND`, `SERVER_NOT_FOUND`, `ACCESS_NOT_FOUND`, `CLEANUP_JOB_NOT_FOUND`                                                                                       | 404  |
+| `USERNAME_TAKEN`, `EMAIL_TAKEN`, `INVALID_STATE_TRANSITION`, `ACCESS_ALREADY_GRANTED`, `LINUX_USERNAME_TAKEN`, `CLEANUP_INVALID_STATE`, `CLEANUP_SCAN_EXPIRED`, `CLEANUP_ALREADY_RUNNING` | 409  |
+| `CLEANUP_ITEM_NOT_ALLOWED`                                                                                                                                                                | 422  |
+| `RATE_LIMITED`                                                                                                                                                                            | 429  |
+| `SERVER_UNREACHABLE`, `SERVER_OPERATION_FAILED`, `HOST_KEY_MISMATCH`                                                                                                                      | 502  |
+| `INTERNAL_ERROR`                                                                                                                                                                          | 500  |

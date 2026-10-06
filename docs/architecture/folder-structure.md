@@ -15,6 +15,8 @@
 | Thêm `scripts/server-agent/`                                                                                     | Wrapper script cài trên server đích cho thao tác đặc quyền (sudoers). Là code chạy trên Linux, không thuộc `apps/api`                                                       |
 | `apps/api/test/` + `__fixtures__/`                                                                               | Parser phải có unit test với output thật của `ps`, `df`, `/proc/*`                                                                                                          |
 | Package manager: **npm workspaces** (lockfile `package-lock.json`)                                               | Máy chưa có pnpm; npm 10 đủ cho 2 app + 3 package, không cần Turborepo ở v1                                                                                                 |
+| `PermissionsGuard` nằm ở `modules/permissions/guards/`                                                           | Cùng lý do với `JwtAuthGuard`: cần `PermissionCacheService` + `AuditLogService`                                                                                             |
+| `UsersRepositoryModule` tách khỏi `UsersModule`                                                                  | `UsersModule` cần `PasswordResetService` (auth), `AuthModule` cần `UsersRepository` → tách repository ra module riêng để phụ thuộc một chiều                                |
 | `JwtAuthGuard` nằm ở `modules/auth/guards/`, không ở `common/guards/`                                            | Guard cần `TokenService` và `UsersRepository`; đặt trong `common/` sẽ tạo phụ thuộc `common → modules` (vi phạm quy tắc layer). `common/` chỉ giữ decorator/type dùng chung |
 | Thêm `modules/health/`                                                                                           | `GET /api/health` cho deploy script và giám sát                                                                                                                             |
 | `ecosystem.config.js` ở root                                                                                     | Cấu hình PM2 là config cấp project (cùng loại với `package.json`); `pm2 start ecosystem.config.js` chạy từ root                                                             |
@@ -58,7 +60,9 @@ server/
 │   │   │   │   │   ├── permissions.decorator.ts
 │   │   │   │   │   ├── request-meta.decorator.ts     # IP + user-agent cho audit
 │   │   │   │   │   └── current-user.decorator.ts
-│   │   │   │   ├── guards/                          # (Phase 4) roles.guard.ts, permissions.guard.ts
+│   │   │   │   ├── guards/
+│   │   │   │   │   └── roles.guard.ts                # chỉ đọc request.user → không cần module nào
+│   │   │   │   ├── http/request-meta.ts             # IP/user-agent (dùng chung decorator + guard)
 │   │   │   │   ├── filters/
 │   │   │   │   │   └── all-exceptions.filter.ts
 │   │   │   │   ├── interceptors/
@@ -76,7 +80,8 @@ server/
 │   │   │   ├── infrastructure/
 │   │   │   │   ├── database/
 │   │   │   │   │   ├── database.module.ts
-│   │   │   │   │   └── prisma.service.ts
+│   │   │   │   │   ├── prisma.service.ts
+│   │   │   │   │   └── create-prisma-adapter.ts      # ép session UTC (xem database-design §1)
 │   │   │   │   ├── crypto/
 │   │   │   │   │   ├── crypto.module.ts
 │   │   │   │   │   └── secret-cipher.service.ts
@@ -152,20 +157,33 @@ server/
 │   │   │       │   ├── session.service.ts             # phát/xoay/thu hồi refresh token
 │   │   │       │   ├── token.service.ts               # JWT + HMAC refresh token (không chạm DB)
 │   │   │       │   ├── password-hasher.service.ts     # Argon2id
+│   │   │       │   ├── password-reset.service.ts      # link đặt mật khẩu một lần (#token=…)
+│   │   │       │   ├── password-reset-token.repository.ts
 │   │   │       │   ├── refresh-token.repository.ts
 │   │   │       │   ├── refresh-token-cookie.service.ts
 │   │   │       │   ├── auth.constants.ts              # rate limit, cookie, grace window
 │   │   │       │   ├── guards/jwt-auth.guard.ts       # global (APP_GUARD) — xem ghi chú §1
 │   │   │       │   └── dto/
 │   │   │       ├── users/
-│   │   │       │   ├── users.module.ts
+│   │   │       │   ├── users.module.ts                # API quản trị user
+│   │   │       │   ├── users-repository.module.ts     # chỉ UsersRepository — tránh vòng Auth ⇄ Users
 │   │   │       │   ├── users.controller.ts
-│   │   │       │   ├── users.service.ts
+│   │   │       │   ├── users-query.service.ts         # list/get (phân trang, tìm kiếm)
+│   │   │       │   ├── user-administration.service.ts # tạo/sửa/đổi role/trạng thái/reset + audit
+│   │   │       │   ├── user-admin.policy.ts           # luật chống leo thang quyền (hàm thuần)
 │   │   │       │   ├── users.repository.ts
-│   │   │       │   ├── user.mapper.ts
+│   │   │       │   ├── user.mapper.ts / current-user.mapper.ts
 │   │   │       │   └── dto/
-│   │   │       ├── roles/                  # module/controller/service/repository/dto
-│   │   │       ├── permissions/            # module/controller/service/permission-cache.service.ts
+│   │   │       ├── roles/
+│   │   │       │   ├── roles.module.ts / roles.controller.ts / roles.service.ts / roles.repository.ts
+│   │   │       │   ├── role-permission.policy.ts      # SUPER_ADMIN khoá, không tự sửa role mình, không cấp quyền mình không có
+│   │   │       │   ├── role.mapper.ts
+│   │   │       │   └── dto/
+│   │   │       ├── permissions/
+│   │   │       │   ├── permissions.module.ts / permissions.controller.ts / permissions.service.ts
+│   │   │       │   ├── permissions.repository.ts
+│   │   │       │   ├── permission-cache.service.ts    # permission theo role, invalidate khi đổi
+│   │   │       │   └── guards/permissions.guard.ts    # global, deny by default
 │   │   │       ├── servers/
 │   │   │       │   ├── servers.module.ts
 │   │   │       │   ├── servers.controller.ts

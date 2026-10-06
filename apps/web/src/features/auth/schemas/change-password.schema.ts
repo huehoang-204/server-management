@@ -1,13 +1,11 @@
-import { PASSWORD_POLICY } from '@sms/shared-types';
 import { z } from 'zod';
+
+import { newPasswordField } from './new-password.schema';
 
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Nhập mật khẩu hiện tại'),
-    newPassword: z
-      .string()
-      .min(PASSWORD_POLICY.minLength, `Tối thiểu ${PASSWORD_POLICY.minLength} ký tự`)
-      .max(PASSWORD_POLICY.maxLength, `Tối đa ${PASSWORD_POLICY.maxLength} ký tự`),
+    newPassword: newPasswordField,
     confirmPassword: z.string().min(1, 'Nhập lại mật khẩu mới'),
   })
   .refine((values) => values.newPassword === values.confirmPassword, {

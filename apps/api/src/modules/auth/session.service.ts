@@ -5,6 +5,7 @@ import { type AuthSession } from '@sms/shared-types';
 
 import { type RequestMeta } from '../../common/types/request-meta.type';
 import { UserStatus } from '../../generated/prisma/client';
+import { PermissionCacheService } from '../permissions/permission-cache.service';
 import { toCurrentUser } from '../users/current-user.mapper';
 import { type UserWithRole, UsersRepository } from '../users/users.repository';
 
@@ -36,6 +37,7 @@ export class SessionService {
     private readonly tokens: TokenService,
     private readonly refreshTokens: RefreshTokenRepository,
     private readonly users: UsersRepository,
+    private readonly permissionCache: PermissionCacheService,
   ) {}
 
   async start(user: UserWithRole, meta: RequestMeta): Promise<IssuedSession> {
@@ -126,7 +128,7 @@ export class SessionService {
     return {
       accessToken: accessToken.token,
       expiresIn: accessToken.expiresIn,
-      user: toCurrentUser(user),
+      user: toCurrentUser(user, await this.permissionCache.listForRole(user.roleId)),
     };
   }
 }

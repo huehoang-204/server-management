@@ -1,4 +1,9 @@
-import { type ApiResponse, ErrorCode } from '@sms/shared-types';
+import {
+  type ApiResponse,
+  type ApiSuccessResponse,
+  ErrorCode,
+  type PaginatedResult,
+} from '@sms/shared-types';
 
 import { API_BASE_PATH } from '@/config/api';
 import { useAuthStore } from '@/stores/auth.store';
@@ -58,10 +63,13 @@ async function parse<T>(response: Response): Promise<ApiResponse<T>> {
 }
 
 /**
- * Gọi API, bóc { success, data }. Access token hết hạn → refresh một lần rồi gửi lại;
+ * Gửi request và trả về envelope thành công. Access token hết hạn → refresh một lần rồi gửi lại;
  * refresh thất bại → xoá phiên (AuthGuard sẽ chuyển về trang đăng nhập).
  */
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function requestEnvelope<T>(
+  path: string,
+  options: RequestOptions,
+): Promise<ApiSuccessResponse<T>> {
   let response = await send(path, options);
   let body = await parse<T>(response);
 
@@ -83,5 +91,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (!body.success) {
     throw new ApiError(body.error.code, body.error.message, response.status, body.error.details);
   }
-  return body.data;
+  return body;
+}
+
+/** Gọi API, trả về `data`. */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await requestEnvelope<T>(path, options)).data;
+}
+
+/** Gọi endpoint có phân trang, trả về `{ items, meta }`. */
+export async function apiRequestPage<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<PaginatedResult<T>> {
+  const body = await requestEnvelope<T[]>(path, options);
+  if (!body.meta) {
+    throw new ApiError(ErrorCode.INTERNAL_ERROR, 'Thiếu thông tin phân trang từ máy chủ', 200);
+  }
+  return { items: body.data, meta: body.meta };
 }

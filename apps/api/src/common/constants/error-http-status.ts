@@ -44,6 +44,30 @@ export const ERROR_DEFINITIONS: Record<ErrorCode, ErrorDefinition> = {
     status: HttpStatus.NOT_FOUND,
     defaultMessage: 'Không tìm thấy tài nguyên',
   },
+  [ErrorCode.USER_NOT_FOUND]: {
+    status: HttpStatus.NOT_FOUND,
+    defaultMessage: 'User không tồn tại',
+  },
+  [ErrorCode.ROLE_NOT_FOUND]: {
+    status: HttpStatus.NOT_FOUND,
+    defaultMessage: 'Role không tồn tại',
+  },
+  [ErrorCode.USERNAME_TAKEN]: {
+    status: HttpStatus.CONFLICT,
+    defaultMessage: 'Tên đăng nhập đã được sử dụng',
+  },
+  [ErrorCode.EMAIL_TAKEN]: {
+    status: HttpStatus.CONFLICT,
+    defaultMessage: 'Email đã được sử dụng',
+  },
+  [ErrorCode.INVALID_STATE_TRANSITION]: {
+    status: HttpStatus.CONFLICT,
+    defaultMessage: 'Không thể thực hiện thao tác ở trạng thái hiện tại',
+  },
+  [ErrorCode.PASSWORD_RESET_TOKEN_INVALID]: {
+    status: HttpStatus.BAD_REQUEST,
+    defaultMessage: 'Link đặt mật khẩu không hợp lệ hoặc đã hết hạn',
+  },
   [ErrorCode.CONFLICT]: {
     status: HttpStatus.CONFLICT,
     defaultMessage: 'Dữ liệu bị xung đột',

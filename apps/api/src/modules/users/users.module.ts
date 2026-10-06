@@ -1,10 +1,18 @@
 import { Module } from '@nestjs/common';
 
-import { UsersRepository } from './users.repository';
+import { AuditLogModule } from '../audit-log/audit-log.module';
+import { AuthModule } from '../auth/auth.module';
+import { PermissionsModule } from '../permissions/permissions.module';
+import { RolesModule } from '../roles/roles.module';
 
-/** Phase 3: chỉ phần truy vấn auth cần. CRUD user (controller/service) bổ sung ở Phase 4. */
+import { UserAdministrationService } from './user-administration.service';
+import { UsersQueryService } from './users-query.service';
+import { UsersRepositoryModule } from './users-repository.module';
+import { UsersController } from './users.controller';
+
 @Module({
-  providers: [UsersRepository],
-  exports: [UsersRepository],
+  imports: [UsersRepositoryModule, AuthModule, RolesModule, PermissionsModule, AuditLogModule],
+  controllers: [UsersController],
+  providers: [UsersQueryService, UserAdministrationService],
 })
 export class UsersModule {}
